@@ -645,38 +645,10 @@ INSERT INTO payments (
 
 -- Đánh giá mẫu để trang giới thiệu và trang chi tiết có nội dung tự nhiên hơn
 INSERT INTO reviews (
-  id, tour_id, user_id, booking_id, rating, title, content, is_featured, created_at
+  id, tour_id, user_id, rating, title, content, is_featured, created_at
 ) VALUES
-  (1, 2, 1, 1, 5, 'Chuyến đi rất trọn vẹn', 'Lịch trình rõ ràng, biển đẹp, khách sạn ổn và đặt tour rất nhanh.', 1, '2026-03-20 09:00:00'),
-  (2, 1, 2, NULL, 5, 'Sa Pa đáng để quay lại', 'Thời tiết dễ chịu, cảnh đẹp và hướng dẫn viên hỗ trợ rất nhiệt tình.', 1, '2026-03-21 08:15:00'),
-  (3, 3, 1, 3, 4, 'Phù hợp cho nghỉ dưỡng', 'Resort đẹp, tour cano vui và lịch trình vừa phải cho gia đình.', 0, '2026-04-11 10:30:00'),
-  (4, 15, 2, NULL, 5, 'Pù Luông rất thư giãn', 'Không khí trong lành, phòng đẹp và khung cảnh xanh mát đúng kiểu nghỉ ngơi.', 1, '2026-03-26 17:45:00');
+  (1, 2, 1, 5, 'Chuyến đi rất trọn vẹn', 'Lịch trình rõ ràng, biển đẹp, khách sạn ổn và đặt tour rất nhanh.', 1, '2026-03-20 09:00:00'),
+  (2, 1, 2, 5, 'Sa Pa đáng để quay lại', 'Thời tiết dễ chịu, cảnh đẹp và hướng dẫn viên hỗ trợ rất nhiệt tình.', 1, '2026-03-21 08:15:00'),
+  (3, 3, 1, 4, 'Phù hợp cho nghỉ dưỡng', 'Resort đẹp, tour cano vui và lịch trình vừa phải cho gia đình.', 0, '2026-04-11 10:30:00'),
+  (4, 15, 2, 5, 'Pù Luông rất thư giãn', 'Không khí trong lành, phòng đẹp và khung cảnh xanh mát đúng kiểu nghỉ ngơi.', 1, '2026-03-26 17:45:00');
 
--- Testimonials cho landing page
-INSERT INTO testimonials (
-  id, user_name, role_label, content, sort_order, created_at
-) VALUES
-  (
-    1,
-    'Trần Thu Hà',
-    'Khách hàng quay lại lần 3',
-    'Mình thích cách website trình bày tour rất rõ: hình đẹp, lịch khởi hành dễ xem và tổng chi phí hiển thị minh bạch.',
-    1,  
-    '2026-03-20 08:00:00'
-  ),
-  (
-    2,
-    'Vũ Hoàng Nam',
-    'Gia đình có 2 bé nhỏ',
-    'Từ lúc tìm tour đến lúc đặt chỗ đều rất nhanh. Nội dung tour đọc vào là hình dung được ngay chuyến đi sẽ như thế nào.',
-    2,
-    '2026-03-21 08:00:00'
-  ),
-  (
-    3,
-    'Lê Minh Châu',
-    'Khách nghỉ dưỡng cuối tuần',
-    'Danh sách tour phong phú, lọc theo nhóm trải nghiệm khá tiện và phần chi tiết tour tạo cảm giác chuyên nghiệp như một website bán tour thật.',
-    3,
-    '2026-03-22 08:00:00'
-  );

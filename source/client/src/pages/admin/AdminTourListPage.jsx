@@ -486,7 +486,7 @@ function AdminTourListPage() {
                               type="button"
                               onClick={() => handleToggleDelete(tour)}
                             >
-                              {tour.deleteFlg ? 'Khôi phục' : 'Xóa mềm'}
+                              {tour.deleteFlg ? 'Khôi phục' : 'Xóa'}
                             </button>
                           ) : null}
                         </div>

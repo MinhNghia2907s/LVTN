@@ -12,7 +12,6 @@ USE tour_db;
 
 -- Xoa bang theo thu tu khoa ngoai neu can chay lai script trong luc phat trien
 DROP TABLE IF EXISTS reviews;
-DROP TABLE IF EXISTS testimonials;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS bookings;
 DROP TABLE IF EXISTS tour_departures;
@@ -142,24 +141,34 @@ CREATE TABLE payments (
   payment_code VARCHAR(100) NOT NULL,
   booking_id BIGINT UNSIGNED NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL,
-  amount DECIMAL(12, 0) NOT NULL,
+  amount DECIMAL(12,0) NOT NULL,
   method VARCHAR(100) NOT NULL,
-  status ENUM('waiting', 'paid', 'refunded', 'failed') NOT NULL DEFAULT 'waiting',
+  status ENUM(
+    'waiting',
+    'paid',
+    'refunded',
+    'failed'
+  ) NOT NULL DEFAULT 'waiting',
   card_name VARCHAR(150) NULL,
   card_last4 VARCHAR(10) NULL,
   paid_at DATETIME NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created_at DATETIME NOT NULL
+    DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL
+    DEFAULT CURRENT_TIMESTAMP
+    ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_payment_code (payment_code),
-  KEY idx_payments_booking (booking_id),
+  UNIQUE KEY uq_payments_booking (booking_id),
   KEY idx_payments_user (user_id),
   CONSTRAINT fk_payments_booking
-    FOREIGN KEY (booking_id) REFERENCES bookings(id)
+    FOREIGN KEY (booking_id)
+    REFERENCES bookings(id)
     ON DELETE CASCADE
     ON UPDATE CASCADE,
   CONSTRAINT fk_payments_user
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id)
+    REFERENCES users(id)
     ON DELETE RESTRICT
     ON UPDATE CASCADE
 );
@@ -168,35 +177,24 @@ CREATE TABLE reviews (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   tour_id BIGINT UNSIGNED NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL,
-  booking_id BIGINT UNSIGNED NULL,
   rating TINYINT UNSIGNED NOT NULL,
   title VARCHAR(180) NULL,
   content TEXT NOT NULL,
   is_featured TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
   PRIMARY KEY (id),
+
   KEY idx_reviews_tour (tour_id),
   KEY idx_reviews_user (user_id),
+
   CONSTRAINT fk_reviews_tour
     FOREIGN KEY (tour_id) REFERENCES tours(id)
     ON DELETE CASCADE
     ON UPDATE CASCADE,
+
   CONSTRAINT fk_reviews_user
     FOREIGN KEY (user_id) REFERENCES users(id)
     ON DELETE RESTRICT
-    ON UPDATE CASCADE,
-  CONSTRAINT fk_reviews_booking
-    FOREIGN KEY (booking_id) REFERENCES bookings(id)
-    ON DELETE SET NULL
     ON UPDATE CASCADE
-);
-
-CREATE TABLE testimonials (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  user_name VARCHAR(150) NOT NULL,
-  role_label VARCHAR(150) NOT NULL,
-  content TEXT NOT NULL,
-  sort_order INT UNSIGNED NOT NULL DEFAULT 0,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
 );

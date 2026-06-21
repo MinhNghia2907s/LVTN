@@ -86,10 +86,10 @@ function PaymentPage() {
         const nextQrImageUrl = isImageSource(payment.qrCode)
           ? payment.qrCode
           : await QRCode.toDataURL(payment.qrCode, {
-              errorCorrectionLevel: 'M',
-              margin: 2,
-              scale: 8,
-            });
+            errorCorrectionLevel: 'M',
+            margin: 2,
+            scale: 8,
+          });
 
         if (isActive) {
           setQrImageUrl(nextQrImageUrl);
@@ -274,27 +274,73 @@ function PaymentPage() {
           <h2>{tour.title}</h2>
           <BookingStatusPill paymentStatus={draftSummary.paymentStatus} status={draftSummary.status} />
           <ul className="detail-list">
-            <li>Mã booking: {booking.id}</li>
-            <li>Khách hàng: {draftSummary.customerName}</li>
-            <li>Số khách: {draftSummary.travelers}</li>
+
             <li>
-              Ngày khởi hành:{' '}
-              {draftSummary.departureDate ? formatDate(draftSummary.departureDate) : 'Đang cập nhật'}
+              <span>Mã booking</span>
+              <strong>{booking.id}</strong>
             </li>
-            <li>Phương thức gần nhất: {payment?.method || booking.paymentMethod}</li>
+
+            <li>
+              <span>Khách hàng</span>
+              <strong>{draftSummary.customerName}</strong>
+            </li>
+
+            <li>
+              <span>Số khách</span>
+              <strong>{draftSummary.travelers}</strong>
+            </li>
+
+            <li>
+              <span>Ngày khởi hành</span>
+
+              <strong>
+                {draftSummary.departureDate
+                  ? formatDate(draftSummary.departureDate)
+                  : 'Đang cập nhật'}
+              </strong>
+            </li>
+
+            <li>
+              <span>Phương thức gần nhất</span>
+
+              <strong>
+                {payment?.method || booking.paymentMethod}
+              </strong>
+            </li>
+
           </ul>
-          <div className="summary-total summary-total-muted">
-            <span>Tạm tính</span>
-            <strong>{formatCurrency(draftSummary.subtotalPrice)}</strong>
-          </div>
-          <div className="summary-total summary-total-muted">
-            <span>Khuyến mãi{draftSummary.promotionCode ? ` (${draftSummary.promotionCode})` : ''}</span>
-            <strong>-{formatCurrency(draftSummary.discountAmount)}</strong>
-          </div>
-          <div className="summary-total">
-            <span>Tổng thanh toán</span>
-            <strong>{formatCurrency(draftSummary.totalPrice)}</strong>
-          </div>
+         <div className="summary-total">
+  <span>Tạm tính</span>
+
+  <strong>
+    {formatCurrency(draftSummary.subtotalPrice)}
+  </strong>
+</div>
+
+<div className="summary-total summary-total-muted">
+
+  <span>
+    Khuyến mãi
+    {draftSummary.promotionCode
+      ? ` (${draftSummary.promotionCode})`
+      : ''}
+  </span>
+
+  <strong>
+    -{formatCurrency(draftSummary.discountAmount)}
+  </strong>
+
+</div>
+
+<div className="summary-total">
+
+  <span>Tổng thanh toán</span>
+
+  <strong>
+    {formatCurrency(draftSummary.totalPrice)}
+  </strong>
+
+</div>
           <p className="helper-text">
             Sau khi thanh toán thành công, bạn có thể xem lại trạng thái đơn và thông tin chuyến đi
             trong mục lịch sử booking.

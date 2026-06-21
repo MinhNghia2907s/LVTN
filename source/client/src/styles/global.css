@@ -118,6 +118,109 @@ button {
   cursor: pointer;
 }
 
+/* =========================
+   SUMMARY CARD COMPACT
+========================= */
+
+.summary-card {
+  padding: 24px;
+  border-radius: 28px;
+}
+
+/* title */
+
+.summary-card h2 {
+  margin-bottom: 20px;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+/* detail list */
+
+.detail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detail-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+
+  padding-bottom: 14px;
+
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-list li span {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.detail-list li strong {
+  color: #000000;
+  font-size: 15px;
+  text-align: right;
+}
+
+/* totals */
+
+.summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  margin-top: 18px;
+}
+
+.summary-total strong {
+  font-size: 17px;
+}
+
+.summary-total-muted strong {
+  color: #dc2626;
+}
+
+/* final total */
+
+.summary-total:last-of-type {
+  margin-top: 20px;
+  padding-top: 18px;
+
+  border-top: 1px dashed var(--line);
+}
+
+.summary-total:last-of-type strong {
+  font-size: 28px;
+  color: #000000;
+}
+
+/* helper */
+
+.helper-text {
+  margin-top: 18px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+/* mobile */
+
+@media (max-width: 760px) {
+
+  .detail-list li,
+  .summary-total {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+}
+
 .container {
   width: min(100% - 32px, var(--container-width));
   margin: 0 auto;
@@ -358,6 +461,8 @@ button {
   display: grid;
   gap: 24px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  align-items: start;
 }
 
 .hero-copy,
@@ -421,9 +526,6 @@ button {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.tour-list-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 
 .step-grid,
 .departure-grid {
@@ -955,14 +1057,16 @@ button {
 
 .footer-grid {
   display: grid;
-  gap: 24px;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 60px;
+  grid-template-columns: 2fr 1fr auto;
   padding: 24px;
+   align-items: start;
   border: 1px solid var(--line);
   border-radius: 28px;
   background: var(--footer-background);
   color: rgba(255, 255, 255, 0.92);
 }
+
 
 .footer-grid h3,
 .footer-grid h4 {
@@ -1492,6 +1596,7 @@ button {
   min-height: 680px;
   background: #10233c;
 }
+
 
 .hero-slide-layer {
   position: absolute;

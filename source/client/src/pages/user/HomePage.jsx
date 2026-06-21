@@ -7,7 +7,7 @@ import { formatCurrency } from '../../utils/formatters.js';
 
 const fallbackSlides = [
   {
-    id: 'tour-sapa',
+    id: '1',
     title: 'Sa Pa Mùa Mây',
     location: 'Lào Cai',
     duration: '3 ngày 2 đêm',
@@ -19,7 +19,7 @@ const fallbackSlides = [
     description: 'Một hành trình săn mây đầy cảm hứng, rất hợp để đổi gió và mang về những khung hình thật đáng nhớ.',
   },
   {
-    id: 'tour-danang',
+    id: '2',
     title: 'Đà Nẵng - Hội An Rực Nắng',
     location: 'Miền Trung',
     duration: '4 ngày 3 đêm',
@@ -31,7 +31,7 @@ const fallbackSlides = [
     description: 'Sự kết hợp vừa đủ giữa biển xanh, phố cổ và nhịp nghỉ dưỡng nhẹ nhàng cho một kỳ nghỉ trọn vẹn.',
   },
   {
-    id: 'tour-phuquoc',
+    id: '3',
     title: 'Phú Quốc Sunset Escape',
     location: 'Kiên Giang',
     duration: '3 ngày 2 đêm',
@@ -222,11 +222,11 @@ function HomePage() {
       reviewSource.length >= 4
         ? reviewSource
         : [
-            ...reviewSource,
-            ...fallbackTestimonials.filter(
-              (fallbackItem) => !reviewSource.some((item) => item.id === fallbackItem.id),
-            ),
-          ];
+          ...reviewSource,
+          ...fallbackTestimonials.filter(
+            (fallbackItem) => !reviewSource.some((item) => item.id === fallbackItem.id),
+          ),
+        ];
 
     return sourceTestimonials.map((item, index) => ({
       ...item,
@@ -255,9 +255,9 @@ function HomePage() {
 
   const activeTestimonialAccent =
     testimonialSlides[
-      ((activeTestimonialIndex - testimonialCloneCount) % testimonialSlides.length +
-        testimonialSlides.length) %
-        testimonialSlides.length
+    ((activeTestimonialIndex - testimonialCloneCount) % testimonialSlides.length +
+      testimonialSlides.length) %
+    testimonialSlides.length
     ];
   const normalizedTestimonialIndex =
     ((activeTestimonialIndex - testimonialCloneCount) % testimonialSlides.length + testimonialSlides.length) %
@@ -434,22 +434,34 @@ function HomePage() {
                 }
 
                 return (
-                  <article className={`hero-slider-card hero-slide-layer ${slideState}`} key={slide.id}>
-                    <img alt={slide.title} className="hero-slider-image" src={slide.image} />
+                  <Link
+                    to={`/tours/${slide.id}`}
+                    className={`hero-slider-card hero-slide-layer ${slideState}`}
+                    key={slide.id}
+                  >
+                    <img
+                      alt={slide.title}
+                      className="hero-slider-image"
+                      src={slide.image}
+                    />
+
                     <div className="hero-slider-overlay" />
+
                     <div className="hero-slide-content">
                       <p>{slide.badge}</p>
+
                       <h3>{slide.title}</h3>
+
                       <p>{slide.description}</p>
+
                       <div className="hero-slide-meta">
                         <span>{slide.duration}</span>
                         <span>{formatCurrency(slide.price)}</span>
                       </div>
                     </div>
-                  </article>
+                  </Link>
                 );
               })}
-
               <div className="hero-floating-note hero-floating-note-top">
                 <span>{activeSlide?.badge}</span>
                 <strong>{activeSlide?.proof}</strong>

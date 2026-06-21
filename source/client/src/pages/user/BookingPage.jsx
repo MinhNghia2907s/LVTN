@@ -193,21 +193,51 @@ function BookingPage() {
       </section>
 
       <div className="booking-grid">
-        <form className="form-card" onSubmit={handleSubmit}>
-          <FormField label="Họ và tên" name="fullName" onChange={handleChange} placeholder="Nguyễn Văn A" value={formData.fullName} />
-          <FormField label="Email" name="email" onChange={handleChange} placeholder="you@example.com" type="email" value={formData.email} />
-          <FormField label="Số điện thoại" name="phone" onChange={handleChange} placeholder="09xxxxxxxx" value={formData.phone} />
+
+        {/* FORM */}
+        <form
+          id="booking-form"
+          className="form-card"
+          onSubmit={handleSubmit}
+        >
+
+          <FormField
+            label="Họ và tên"
+            name="fullName"
+            onChange={handleChange}
+            placeholder="Nguyễn Văn A"
+            value={formData.fullName}
+          />
+
+          <FormField
+            label="Email"
+            name="email"
+            onChange={handleChange}
+            placeholder="you@example.com"
+            type="email"
+            value={formData.email}
+          />
+
+          <FormField
+            label="Số điện thoại"
+            name="phone"
+            onChange={handleChange}
+            placeholder="09xxxxxxxx"
+            value={formData.phone}
+          />
+
           <FormField
             label="Số lượng hành khách"
             min="1"
             name="travelerCount"
-            onChange={handleChange}
             onBlur={handleTravelerCountBlur}
+            onChange={handleChange}
             placeholder="1"
             step="1"
             type="number"
             value={formData.travelerCount}
           />
+
           <FormField
             as="select"
             label="Lịch khởi hành"
@@ -219,7 +249,9 @@ function BookingPage() {
             }))}
             value={formData.departureId}
           />
+
           <div className="promotion-box">
+
             <FormField
               label="Mã khuyến mãi"
               name="promotionCode"
@@ -227,13 +259,32 @@ function BookingPage() {
               placeholder="TOURGROUP10"
               value={formData.promotionCode}
             />
-            <button className="button button-secondary" disabled={isApplyingPromotion} type="button" onClick={handleApplyPromotion}>
-              {isApplyingPromotion ? 'Đang kiểm tra...' : 'Áp dụng'}
+
+            <button
+              className="button button-secondary"
+              disabled={isApplyingPromotion}
+              type="button"
+              onClick={handleApplyPromotion}
+            >
+              {isApplyingPromotion
+                ? 'Đang kiểm tra...'
+                : 'Áp dụng'}
             </button>
+
           </div>
+
           {promotionMessage ? (
-            <p className={promotionMessageType === 'error' ? 'error-message' : 'success-message'}>{promotionMessage}</p>
+            <p
+              className={
+                promotionMessageType === 'error'
+                  ? 'error-message'
+                  : 'success-message'
+              }
+            >
+              {promotionMessage}
+            </p>
           ) : null}
+
           <FormField
             as="textarea"
             label="Ghi chú thêm"
@@ -242,35 +293,104 @@ function BookingPage() {
             placeholder="Ví dụ: ăn chay, cần xếp chỗ ngồi..."
             value={formData.note}
           />
-          <button className="button button-primary full-width" disabled={isSubmitting} type="submit">
-            {isSubmitting ? 'Đang giữ chỗ cho bạn...' : 'Tiếp tục đến bước thanh toán'}
-          </button>
-          {errorMessage ? <p className="error-message">{errorMessage}</p> : null}
+
+          {errorMessage ? (
+            <p className="error-message">
+              {errorMessage}
+            </p>
+          ) : null}
+
         </form>
 
+        {/* SUMMARY */}
         <aside className="summary-card">
-          <p className="section-eyebrow">Tóm tắt đơn đặt</p>
+
+          <p className="section-eyebrow">
+            Tóm tắt đơn đặt
+          </p>
+
           <h2>{tour.title}</h2>
+
           <ul className="detail-list">
-            <li>Điểm khởi hành: {tour.departurePoint}</li>
-            <li>Thời lượng: {tour.duration}</li>
-            <li>Lịch chọn: {selectedDeparture ? formatDate(selectedDeparture.date) : 'Chưa chọn'}</li>
-            <li>Số khách: {travelerCount}</li>
+
+            <li>
+              <span>Điểm khởi hành</span>
+              <strong>{tour.departurePoint}</strong>
+            </li>
+
+            <li>
+              <span>Thời lượng</span>
+              <strong>{tour.duration}</strong>
+            </li>
+
+            <li>
+              <span>Lịch chọn</span>
+
+              <strong>
+                {selectedDeparture
+                  ? formatDate(selectedDeparture.date)
+                  : 'Chưa chọn'}
+              </strong>
+            </li>
+
+            <li>
+              <span>Số khách</span>
+              <strong>{travelerCount}</strong>
+            </li>
+
           </ul>
+
           <div className="summary-total">
             <span>Tổng tạm tính</span>
-            <strong>{formatCurrency(priceSummary.subtotalPrice)}</strong>
+
+            <strong>
+              {formatCurrency(priceSummary.subtotalPrice)}
+            </strong>
           </div>
+
           <div className="summary-total summary-total-muted">
-            <span>Khuyến mãi{priceSummary.promotionCode ? ` (${priceSummary.promotionCode})` : ''}</span>
-            <strong>-{formatCurrency(priceSummary.discountAmount)}</strong>
+
+            <span>
+              Khuyến mãi
+              {priceSummary.promotionCode
+                ? ` (${priceSummary.promotionCode})`
+                : ''}
+            </span>
+
+            <strong>
+              -{formatCurrency(priceSummary.discountAmount)}
+            </strong>
+
           </div>
+
           <div className="summary-total">
+
             <span>Tổng thanh toán</span>
-            <strong>{formatCurrency(priceSummary.totalPrice)}</strong>
+
+            <strong>
+              {formatCurrency(priceSummary.totalPrice)}
+            </strong>
+
           </div>
-          <p className="helper-text">Thông tin của bạn sẽ được dùng để giữ chỗ, xác nhận lịch khởi hành và hỗ trợ trước chuyến đi.</p>
+
+          <p className="helper-text">
+            Thông tin của bạn sẽ được dùng để giữ chỗ,
+            xác nhận lịch khởi hành và hỗ trợ trước chuyến đi.
+          </p>
+
+          <button
+            className="button button-primary summary-submit-button"
+            disabled={isSubmitting}
+            form="booking-form"
+            type="submit"
+          >
+            {isSubmitting
+              ? 'Đang giữ chỗ cho bạn...'
+              : 'Tiếp tục đến bước thanh toán'}
+          </button>
+
         </aside>
+
       </div>
     </div>
   );
