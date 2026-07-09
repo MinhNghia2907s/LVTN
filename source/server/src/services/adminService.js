@@ -55,6 +55,7 @@ const TOUR_IMPORT_COLUMNS = {
   itineraryTitle: ['Tiêu đề', 'Tiêu đề lịch trình', 'Tên lịch trình', 'title'],
   labelText: ['Nhãn hiển thị', 'Tên lịch khởi hành', 'labelText'],
   location: ['Địa điểm', 'Điểm đến', 'Địa điểm tour', 'location'],
+  region: ['Vùng miền', 'Miền', 'Region', 'region',],
   price: ['Giá', 'Giá tour', 'Đơn giá', 'price'],
   seatsRemaining: ['Số chỗ còn lại', 'Chỗ còn lại', 'seatsRemaining'],
   seatsTotal: ['Tổng số chỗ', 'Số chỗ', 'Số lượng chỗ', 'seatsTotal'],
@@ -409,6 +410,12 @@ function parseTourImportWorkbook(fileBuffer) {
       TOUR_IMPORT_SHEET_NAME,
     );
     const category = requireImportValue(getExcelValue(row, TOUR_IMPORT_COLUMNS.category), 'Nhóm tour', rowNumber, TOUR_IMPORT_SHEET_NAME);
+    const region = requireImportValue(
+      getExcelValue(row, TOUR_IMPORT_COLUMNS.region),
+      'Vùng miền',
+      rowNumber,
+      TOUR_IMPORT_SHEET_NAME,
+    );
     const description = requireImportValue(
       getExcelValue(row, TOUR_IMPORT_COLUMNS.description),
       'Mô tả',
@@ -467,6 +474,7 @@ function parseTourImportWorkbook(fileBuffer) {
 
     return {
       category,
+      region,
       departurePoint,
       departures: tourDepartures,
       description,
@@ -490,6 +498,7 @@ function parseTourImportWorkbook(fileBuffer) {
 function normalizeTourPayload(payload, currentTourId = null) {
   const title = String(payload?.title || '').trim();
   const location = String(payload?.location || '').trim();
+  const region = String(payload?.region || '').trim();
   const departurePoint = String(payload?.departurePoint || '').trim();
   const category = String(payload?.category || '').trim();
   const description = String(payload?.description || '').trim();
@@ -497,8 +506,11 @@ function normalizeTourPayload(payload, currentTourId = null) {
   const price = Math.max(Number(payload?.price), 0);
   const status = String(payload?.status || 'draft').trim();
 
-  if (!title || !location || !departurePoint || !category || !description) {
-    throw new ApiError(400, 'Vui lòng cung cấp đủ tên tour, địa điểm, điểm khởi hành, nhóm tour và mô tả.');
+  if (!title || !location || !departurePoint || !category || !region || !description) {
+    throw new ApiError(
+      400,
+      'Vui lòng cung cấp đủ tên tour, vùng miền, địa điểm, điểm khởi hành, nhóm tour và mô tả.',
+    );
   }
 
   if (!Number.isInteger(durationDays) || durationDays < 1) {
@@ -511,6 +523,7 @@ function normalizeTourPayload(payload, currentTourId = null) {
 
   return {
     category,
+    region,
     deleteFlg: Boolean(payload?.deleteFlg),
     departurePoint,
     description,
@@ -779,6 +792,7 @@ export function createTourImportTemplateBuffer() {
     [
       'Mã tour',
       'Tên tour',
+      'Vùng miền',
       'Địa điểm',
       'Điểm khởi hành',
       'Nhóm tour',
@@ -793,6 +807,7 @@ export function createTourImportTemplateBuffer() {
     [
       'TOUR001',
       'Khám phá Đà Lạt 3 ngày',
+      'Tây Nguyên',
       'Đà Lạt',
       'TP. Hồ Chí Minh',
       'Nghỉ dưỡng',
@@ -1114,23 +1129,43 @@ export async function refundPaymentByAdmin(paymentCode) {
  * Khuyến mãi.
  */
 export async function getAdminPromotionList() {
-  return await PromotionModel.findAllPromotions();
+  return await PromotionModel.findAll();
 }
 
 export async function getAdminPromotionDetail(id) {
-  const promotion = await PromotionModel.getById(id);
-  if (!promotion) throw new ApiError(404, 'Không tìm thấy mã giảm giá.');
+  const promotion = await PromotionModel.findById(id);
+
+  if (!promotion) {
+    throw new ApiError(404, 'Không tìm thấy mã khuyến mãi.');
+  }
+
   return promotion;
 }
 
 export async function createPromotionByAdmin(data) {
-  return await PromotionModel.createPromotion(data);
+  return await PromotionModel.create(data);
 }
 
 export async function updatePromotionByAdmin(id, data) {
-  return await PromotionModel.updatePromotion(id, data);
+  const promotion = await PromotionModel.findById(id);
+
+  if (!promotion) {
+    throw new ApiError(404, 'Không tìm thấy mã khuyến mãi.');
+  }
+
+  await PromotionModel.update(id, data);
+
+  return PromotionModel.findById(id);
 }
 
 export async function deletePromotionByAdmin(id) {
-  return await PromotionModel.deletePromotion(id);
+  const promotion = await PromotionModel.findById(id);
+
+  if (!promotion) {
+    throw new ApiError(404, 'Không tìm thấy mã khuyến mãi.');
+  }
+
+  await PromotionModel.remove(id);
+
+  return true;
 }

@@ -8,6 +8,7 @@ import { errorHandler } from './src/middlewares/errorHandler.js';
 import { notFoundHandler } from './src/middlewares/notFoundHandler.js';
 import { API_PREFIX, registerRoutes } from './src/routes/index.js';
 
+
 const serverRoot = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(serverRoot, '..');
 const clientRoot = path.resolve(workspaceRoot, 'client');

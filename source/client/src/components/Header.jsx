@@ -119,7 +119,7 @@ function Header({ themeMode, onToggleTheme }) {
           </span>
           <span className="brand-wordmark">
             <strong>Chill n Free</strong>
-            <span>Website bán gói tour du lịch</span>
+            <span>Website đặt tour du lịch</span>
           </span>
         </Link>
 

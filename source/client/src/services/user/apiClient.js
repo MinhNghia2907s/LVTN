@@ -54,7 +54,8 @@ export async function apiRequest(path, options = {}) {
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-
+  console.log("TOKEN:", token);
+  console.log("AUTH HEADER:", headers.get("Authorization"));
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...requestOptions,
     headers,

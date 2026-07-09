@@ -89,7 +89,7 @@ const isAdmin = currentUser?.role === 'admin';
           </article>
           <article className="admin-kpi-card">
             <span>Đang hoạt động</span>
-            <strong className="text-green-600">{countActive}</strong>
+            <strong className="text-[#1a6759]">{countActive}</strong>
             <div className="admin-kpi-meta">Chiến dịch đang chạy</div>
           </article>
           <article className="admin-kpi-card">
@@ -183,12 +183,12 @@ const isAdmin = currentUser?.role === 'admin';
                     </div>
                   </td>
                   <td className="text-center">
-                    <span className="text-green-600 font-bold">
+                    <span className="text-[#1a6759] font-bold">
                       {item.discountType === 'percent' ? `${item.discountValue}%` : `${Number(item.discountValue).toLocaleString()}đ`}
                     </span>
                   </td>
                   <td className="text-center">
-                    <span className={`px-4 py-1 rounded-full text-[11px] font-bold ${item.status === 'active' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
+                    <span className={`px-4 py-1 rounded-full text-[11px] font-bold ${item.status === 'active' ? 'bg-green-50 text-[#1a6759]' : 'bg-red-50 text-red-600'}`}>
                       {item.status === 'active' ? 'Hoạt động' : 'Tạm dừng'}
                     </span>
                   </td>

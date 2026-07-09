@@ -429,6 +429,7 @@ function AdminTourListPage() {
                 <tr>
                   <th>Tour</th>
                   <th>Nhóm</th>
+                  <th>Vùng miền</th>
                   <th>Giá</th>
                   <th>Lịch khởi hành</th>
                   <th>Trạng thái</th>
@@ -458,6 +459,9 @@ function AdminTourListPage() {
                           <span>{tour.category}</span>
                           <span>{tour.durationDays} ngày</span>
                         </div>
+                      </td>
+                      <td data-label="Vùng miền">
+                        <span>{tour.region}</span>
                       </td>
                       <td data-label="Giá">{formatCurrency(tour.price)}</td>
                       <td data-label="Lịch khởi hành">

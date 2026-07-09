@@ -26,6 +26,7 @@ function TourListPage() {
   const [tours, setTours] = useState([]);
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState('all');
+  const [region, setRegion] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPage(window.innerWidth));
@@ -61,7 +62,8 @@ function TourListPage() {
 
   // Sinh danh sách category động từ dữ liệu tour để bộ lọc không phải hard-code.
   const categories = useMemo(() => ['all', ...new Set(tours.map((tour) => tour.category))], [tours]);
-
+   const regions = useMemo(() => ['all', ...new Set(tours.map(t => t.region))], [tours]
+  );
   // Kết hợp cả từ khóa và category để danh sách hiển thị phản ánh đúng bộ lọc người dùng chọn.
   const filteredTours = useMemo(() => {
     return tours.filter((tour) => {
@@ -69,10 +71,11 @@ function TourListPage() {
         tour.title.toLowerCase().includes(keyword.toLowerCase()) ||
         tour.location.toLowerCase().includes(keyword.toLowerCase());
       const matchesCategory = category === 'all' || tour.category === category;
+      const matchesRegion = region === 'all' || tour.region === region;
 
-      return matchesKeyword && matchesCategory;
+      return matchesKeyword && matchesCategory && matchesRegion;
     });
-  }, [category, keyword, tours]);
+  }, [category, region, keyword, tours]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTours.length / itemsPerPage));
   const paginatedTours = useMemo(() => {
@@ -82,7 +85,7 @@ function TourListPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [category, keyword, itemsPerPage]);
+  }, [category, region, keyword, itemsPerPage]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -120,6 +123,20 @@ function TourListPage() {
           <span>Loại tour</span>
           <select value={category} onChange={(event) => setCategory(event.target.value)}>
             {categories.map((item) => (
+              <option key={item} value={item}>
+                {item === 'all' ? 'Tất cả' : item}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-field">
+          <span>Vùng miền</span>
+
+          <select
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+          >
+            {regions.map(item => (
               <option key={item} value={item}>
                 {item === 'all' ? 'Tất cả' : item}
               </option>

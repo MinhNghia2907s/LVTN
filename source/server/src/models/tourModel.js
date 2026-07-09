@@ -7,6 +7,7 @@ import { parseJsonValue, toNumber } from '../utils/dbHelpers.js';
 function mapTourSummary(row) {
   return {
     category: row.category,
+    region: row.region,
     departurePoint: row.departure_point,
     description: row.description,
     duration: row.duration_label,
@@ -19,6 +20,17 @@ function mapTourSummary(row) {
     rating: toNumber(row.rating),
     reviewCount: toNumber(row.review_count),
     title: row.title,
+
+    promotion: row.promotion_id
+      ? {
+        id: row.promotion_id,
+        code: row.code,
+        name: row.name,
+        discountType: row.discount_type,
+        discountValue: toNumber(row.discount_value),
+        minTravelers: toNumber(row.min_travelers),
+      }
+      : null,
   };
 }
 
@@ -58,66 +70,103 @@ function mapDepartureRow(row, includeInternal = false) {
  * Query danh sách tour với bộ lọc từ frontend, filter được đẩy xuống SQL thay vì lọc trong RAM.
  */
 export async function findAllTours(filters = {}, connection = null) {
-  const conditions = [`status = 'published'`];
+  const conditions = [`t.status = 'published'`];
   const params = [];
+
   const normalizedKeyword = String(filters.keyword || '').trim().toLowerCase();
   const normalizedLocation = String(filters.location || '').trim().toLowerCase();
 
   if (normalizedKeyword) {
     const likeKeyword = `%${normalizedKeyword}%`;
-    conditions.push(`(LOWER(title) LIKE ? OR LOWER(location) LIKE ? OR LOWER(description) LIKE ?)`);
+    conditions.push(`
+      (
+        LOWER(t.title) LIKE ?
+        OR LOWER(t.location) LIKE ?
+        OR LOWER(t.description) LIKE ?
+      )
+    `);
     params.push(likeKeyword, likeKeyword, likeKeyword);
   }
 
   if (filters.category && filters.category !== 'all') {
-    conditions.push('category = ?');
+    conditions.push('t.category = ?');
     params.push(filters.category);
+  }
+  if (filters.region && filters.region !== 'all') {
+    conditions.push('t.region = ?');
+    params.push(filters.region);
   }
 
   if (normalizedLocation) {
-    conditions.push('LOWER(location) LIKE ?');
+    conditions.push('LOWER(t.location) LIKE ?');
     params.push(`%${normalizedLocation}%`);
   }
 
   if (filters.minPrice) {
-    conditions.push('price >= ?');
+    conditions.push('t.price >= ?');
     params.push(Number(filters.minPrice));
   }
 
   if (filters.maxPrice) {
-    conditions.push('price <= ?');
+    conditions.push('t.price <= ?');
     params.push(Number(filters.maxPrice));
   }
 
   if (filters.minDays) {
-    conditions.push('duration_days >= ?');
+    conditions.push('t.duration_days >= ?');
     params.push(Number(filters.minDays));
   }
 
   if (filters.maxDays) {
-    conditions.push('duration_days <= ?');
+    conditions.push('t.duration_days <= ?');
     params.push(Number(filters.maxDays));
   }
 
   const rows = await select(
     `
+    SELECT
+      t.id,
+      t.title,
+      t.location,
+      t.region,
+      t.departure_point,
+      t.category,
+      t.duration_label,
+      t.price,
+      t.rating,
+      t.review_count,
+      t.image_url,
+      t.description,
+      t.highlights_json,
+      t.inclusions_json,
+
+      p.id AS promotion_id,
+      p.code,
+      p.name,
+      p.discount_type,
+      p.discount_value,
+      p.min_travelers
+
+    FROM tours t
+
+    LEFT JOIN (
       SELECT
-        id,
-        title,
-        location,
-        departure_point,
-        category,
-        duration_label,
-        price,
-        rating,
-        review_count,
-        image_url,
-        description,
-        highlights_json,
-        inclusions_json
-      FROM tours
-      WHERE ${conditions.join(' AND ')}
-      ORDER BY created_at DESC, id DESC
+        pt.tour_id,
+        MIN(pt.promotion_id) AS promotion_id
+      FROM promotion_tours pt
+      GROUP BY pt.tour_id
+    ) x
+      ON x.tour_id = t.id
+
+    LEFT JOIN promotions p
+      ON p.id = x.promotion_id
+      AND p.status = 'active'
+      AND (p.starts_at IS NULL OR p.starts_at <= NOW())
+AND (p.ends_at IS NULL OR p.ends_at >= NOW())
+
+    WHERE ${conditions.join(' AND ')}
+
+    ORDER BY t.created_at DESC, t.id DESC
     `,
     params,
     connection,
@@ -137,6 +186,7 @@ export async function findFeaturedTours(limit = 3, connection = null) {
         id,
         title,
         location,
+        region,
         departure_point,
         category,
         duration_label,
@@ -195,23 +245,49 @@ export async function findTourById(tourId, connection = null) {
 
   const tourRows = await select(
     `
-      SELECT
-        id,
-        title,
-        location,
-        departure_point,
-        category,
-        duration_label,
-        price,
-        rating,
-        review_count,
-        image_url,
-        description,
-        highlights_json,
-        inclusions_json
-      FROM tours
-      WHERE id = ? AND status = 'published'
-      LIMIT 1
+ SELECT
+    t.id,
+    t.title,
+    t.location,
+    t.region,
+    t.departure_point,
+    t.category,
+    t.duration_label,
+    t.price,
+    t.rating,
+    t.review_count,
+    t.image_url,
+    t.description,
+    t.highlights_json,
+    t.inclusions_json,
+
+    p.id AS promotion_id,
+    p.code,
+    p.name,
+    p.discount_type,
+    p.discount_value,
+    p.min_travelers
+
+FROM tours t
+
+LEFT JOIN (
+    SELECT
+        pt.tour_id,
+        MIN(pt.promotion_id) AS promotion_id
+    FROM promotion_tours pt
+    GROUP BY pt.tour_id
+) x
+ON x.tour_id = t.id
+
+LEFT JOIN promotions p
+ON p.id = x.promotion_id
+AND p.status='active'
+AND (p.starts_at IS NULL OR p.starts_at <= NOW())
+AND (p.ends_at IS NULL OR p.ends_at >= NOW())
+
+WHERE t.id=?
+AND t.status='published'
+LIMIT 1
     `,
     [normalizedTourId],
     connection,
@@ -247,6 +323,18 @@ export async function findTourById(tourId, connection = null) {
 
   return {
     ...mapTourSummary(tourRow),
+
+    promotion: tourRow.promotion_id
+      ? {
+        id: tourRow.promotion_id,
+        code: tourRow.code,
+        name: tourRow.name,
+        discountType: tourRow.discount_type,
+        discountValue: toNumber(tourRow.discount_value),
+        minTravelers: toNumber(tourRow.min_travelers),
+      }
+      : null,
+
     departures: departureRows.map((row) => mapDepartureRow(row)),
     itinerary: itineraryRows.map(mapItineraryRow),
   };

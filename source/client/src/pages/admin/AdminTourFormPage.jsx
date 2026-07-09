@@ -62,6 +62,7 @@ function createEmptyDepartureItem(index) {
 function createEmptyFormState() {
   return {
     category: '',
+    region: '',
     departurePoint: '',
     departures: [createEmptyDepartureItem(1)],
     description: '',
@@ -112,6 +113,7 @@ function mapItineraryToFormState(item, index) {
 function createFormStateFromTour(tour) {
   return {
     category: tour.category ?? '',
+    region: tour.region ?? '',
     departurePoint: tour.departurePoint ?? '',
     departures: tour.departures?.length
       ? tour.departures.map((departure, index) => mapDepartureToFormState(tour, departure, index))
@@ -140,31 +142,58 @@ function createFormStateFromTour(tour) {
  */
 function buildPayload(formData) {
   return {
+    title: formData.title,
+
+    slug: formData.title
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, ''),
+
     category: formData.category,
+
+    region: formData.region,
+
+    location: formData.location,
+
     departurePoint: formData.departurePoint,
-    departures: formData.departures.map((departure, index) => ({
-      date: departure.date,
-      departureCode: departure.departureCode || `DEP-AUTO-${index + 1}`,
-      labelText: departure.labelText,
-      price: Number(departure.price) || 0,
-      seatsRemaining: Number(departure.seatsRemaining) || 0,
-      seatsTotal: Number(departure.seatsTotal) || 0,
-      status: departure.status,
-    })),
-    description: formData.description,
+
     durationDays: Number(formData.durationDays) || 0,
-    highlights: splitTextareaLines(formData.highlightsText),
+
+    durationLabel: `${Number(formData.durationDays) || 0} ngày`,
+
+    price: Number(formData.price) || 0,
+
     imageUrl: formData.imageUrl,
+
+    description: formData.description,
+
+    highlights: splitTextareaLines(formData.highlightsText),
+
     inclusions: splitTextareaLines(formData.inclusionsText),
+
+    status: formData.status,
+
+    deleteFlg: false,
+
     itinerary: formData.itinerary.map((item, index) => ({
       dayNumber: Number(item.dayNumber) || index + 1,
-      description: item.description,
       title: item.title,
+      description: item.description,
     })),
-    location: formData.location,
-    price: Number(formData.price) || 0,
-    status: formData.status,
-    title: formData.title,
+
+    departures: formData.departures.map((departure, index) => ({
+      departureCode: departure.departureCode || `DEP-AUTO-${index + 1}`,
+      date: departure.date,
+      labelText: departure.labelText,
+      price: Number(departure.price) || 0,
+      seatsTotal: Number(departure.seatsTotal) || 0,
+      seatsRemaining: Number(departure.seatsRemaining) || 0,
+      status: departure.status,
+    })),
   };
 }
 
@@ -465,7 +494,39 @@ function AdminTourFormPage() {
                 onChange={handleBaseChange}
                 value={formData.departurePoint}
               />
-              <FormField label="Nhóm tour" name="category" onChange={handleBaseChange} value={formData.category} />
+              <FormField
+                as="select"
+                label="Nhóm tour"
+                name="category"
+                value={formData.category}
+                onChange={handleBaseChange}
+                options={[
+                  { value: 'Biển đảo', label: 'Biển đảo' },
+                  { value: 'Văn hóa bản địa', label: 'Văn hóa bản địa' },
+                  { value: 'Nghỉ dưỡng thiên nhiên', label: 'Nghỉ dưỡng thiên nhiên' },
+                  { value: 'Biển nghỉ dưỡng', label: 'Biển nghỉ dưỡng' },
+                  { value: 'Di sản', label: 'Di sản' },
+                  { value: 'Núi rừng', label: 'Núi rừng' },
+                  { value: 'Nghỉ dưỡng', label: 'Nghỉ dưỡng' },
+                  { value: 'Du thuyền cao cấp', label: 'Du thuyền cao cấp' },
+                  { value: 'Phiêu lưu', label: 'Phiêu lưu' },
+                  { value: 'Biển phố', label: 'Biển phố' },
+                ]}
+              />
+              <FormField
+                as="select"
+                label="Vùng miền"
+                name="region"
+                value={formData.region}
+                onChange={handleBaseChange}
+                options={[
+                  { value: '', label: '-- Chọn vùng miền --' },
+                  { value: 'Miền Bắc', label: 'Miền Bắc' },
+                  { value: 'Miền Trung', label: 'Miền Trung' },
+                  { value: 'Miền Nam', label: 'Miền Nam' },
+                  { value: 'Tây Nguyên', label: 'Tây Nguyên' },
+                ]}
+              />
               <FormField label="Giá tour" name="price" onChange={handleBaseChange} type="number" value={formData.price} />
               <FormField
                 label="Số ngày đi"
@@ -632,7 +693,7 @@ function AdminTourFormPage() {
                   value={departure.departureCode}
                 />
                 <FormField
-                  label ="Nhãn hiển thị"
+                  label="Nhãn hiển thị"
                   name={`departure-label-${index}`}
                   onChange={(event) => handleDepartureChange(index, 'labelText', event.target.value)}
                   value={departure.labelText}

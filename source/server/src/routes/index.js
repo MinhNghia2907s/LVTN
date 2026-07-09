@@ -5,7 +5,7 @@ import authRouter from './authRoutes.js';
 import bookingRouter from './bookingRoutes.js';
 import paymentRouter from './paymentRoutes.js';
 import tourRouter from './tourRoutes.js';
-
+import chatRouter from './chatRoutes.js';
 export const API_PREFIX = '/api';
 
 /**
@@ -20,6 +20,7 @@ export function registerRoutes(app) {
   apiRouter.use('/tours', tourRouter);
   apiRouter.use('/bookings', bookingRouter);
   apiRouter.use('/payments', paymentRouter);
+  apiRouter.use('/chat', chatRouter);
 
   app.use(API_PREFIX, apiRouter);
 }

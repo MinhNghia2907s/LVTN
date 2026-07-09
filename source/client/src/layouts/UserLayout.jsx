@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import AmbientEffect from '../components/AmbientEffect.jsx';
 import Footer from '../components/Footer.jsx';
 import Header from '../components/Header.jsx';
+import ChatBot from '../components/ChatBot.jsx';
 import { applyTheme, DARK_THEME, getInitialTheme, LIGHT_THEME, saveTheme } from '../services/shared/themeService.js';
 
 /**
@@ -33,6 +34,9 @@ function UserLayout() {
           <Outlet />
         </main>
         <Footer />
+
+        {/* Chatbot AI */}
+        <ChatBot />
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ function FormField({
   options = [],
   disabled = false,
   readOnly = false,
+  children,
   ...inputProps
 }) {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -23,19 +24,31 @@ function FormField({
 
   // Nhánh select được tách riêng để form page chỉ cần truyền options là đủ.
   if (as === 'select') {
-    return (
-      <label className="form-field">
-        <span>{label}</span>
-        <select disabled={disabled} name={name} onChange={onChange} value={value}>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
+  return (
+    <label className="form-field">
+      <span>{label}</span>
+
+      <select
+        disabled={disabled}
+        name={name}
+        onChange={onChange}
+        value={value}
+        {...inputProps}
+      >
+        {children
+          ? children
+          : options.map((option) => (
+              <option
+                key={option.value}
+                value={option.value}
+              >
+                {option.label}
+              </option>
+            ))}
+      </select>
+    </label>
+  );
+}
 
   // Nhánh textarea giữ cùng style và API props với input/select để component dễ tái sử dụng.
   if (as === 'textarea') {

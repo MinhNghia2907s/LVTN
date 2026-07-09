@@ -74,6 +74,7 @@ function mapAdminTourRow(row) {
     inclusions: parseJsonValue(row.inclusions_json, []),
     highlights: parseJsonValue(row.highlights_json, []),
     location: row.location,
+    region: row.region,
     openDepartures: toNumber(row.open_departures),
     price: toNumber(row.price),
     rating: toNumber(row.rating),
@@ -395,6 +396,7 @@ export async function findAdminTours(connection = null) {
         t.slug,
         t.title,
         t.location,
+        t.region,
         t.departure_point,
         t.category,
         t.duration_days,
@@ -416,7 +418,7 @@ export async function findAdminTours(connection = null) {
       FROM tours t
       LEFT JOIN tour_departures d ON d.tour_id = t.id
       GROUP BY
-        t.id, t.slug, t.title, t.location, t.departure_point, t.category, t.duration_days, t.duration_label,
+        t.id, t.slug, t.title, t.location, t.region, t.departure_point, t.category, t.duration_days, t.duration_label,
         t.price, t.rating, t.review_count, t.image_url, t.description, t.highlights_json, t.inclusions_json,
         t.status, t.delete_flg, t.created_at, t.updated_at
       ORDER BY t.created_at DESC, t.id DESC
@@ -439,6 +441,7 @@ export async function findAdminTourById(tourId, connection = null) {
         t.slug,
         t.title,
         t.location,
+        t.region,
         t.departure_point,
         t.category,
         t.duration_days,
@@ -461,7 +464,7 @@ export async function findAdminTourById(tourId, connection = null) {
       LEFT JOIN tour_departures d ON d.tour_id = t.id
       WHERE t.id = ?
       GROUP BY
-        t.id, t.slug, t.title, t.location, t.departure_point, t.category, t.duration_days, t.duration_label,
+        t.id, t.slug, t.title, t.location, t.region, t.departure_point, t.category, t.duration_days, t.duration_label,
         t.price, t.rating, t.review_count, t.image_url, t.description, t.highlights_json, t.inclusions_json,
         t.status, t.delete_flg, t.created_at, t.updated_at
       LIMIT 1
@@ -507,52 +510,65 @@ export async function findAdminTourById(tourId, connection = null) {
  * Tạo bản ghi tour mới trước khi thêm itinerary và departures.
  */
 export async function createAdminTourRecord(payload, connection = null) {
-  const result = await execute(
-    `
-      INSERT INTO tours (
-        slug,
-        title,
-        location,
-        departure_point,
-        category,
-        duration_days,
-        duration_label,
-        price,
-        image_url,
-        description,
-        highlights_json,
-        inclusions_json,
-        status,
-        delete_flg
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `,
-    [
-      payload.slug,
-      payload.title,
-      payload.location,
-      payload.departurePoint,
-      payload.category,
-      payload.durationDays,
-      payload.durationLabel,
-      payload.price,
-      payload.imageUrl,
-      payload.description,
-      JSON.stringify(payload.highlights || []),
-      JSON.stringify(payload.inclusions || []),
-      payload.status,
-      payload.deleteFlg ? 1 : 0,
-    ],
-    connection,
-  );
+  console.log("========== CREATE TOUR ==========");
+  console.log(payload);
 
-  return toNumber(result.insertId, null);
+  const sql = `
+  INSERT INTO tours (
+    slug,
+    title,
+    location,
+    region,
+    departure_point,
+    category,
+    duration_days,
+    duration_label,
+    price,
+    image_url,
+    description,
+    highlights_json,
+    inclusions_json,
+    status,
+    delete_flg
+  )
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`;
+
+  const params = [
+    payload.slug ?? null,
+    payload.title ?? null,
+    payload.location ?? null,
+    payload.region ?? null,
+    payload.departurePoint ?? null,
+    payload.category ?? null,
+    payload.durationDays ?? null,
+    payload.durationLabel ?? null,
+    payload.price ?? null,
+    payload.imageUrl ?? null,
+    payload.description ?? null,
+    JSON.stringify(payload.highlights ?? []),
+    JSON.stringify(payload.inclusions ?? []),
+    payload.status ?? null,
+    payload.deleteFlg ? 1 : 0,
+  ];
+
+  console.log("========== SQL PARAMS ==========");
+  params.forEach((value, index) => {
+    console.log(index, value);
+  });
+
+  const result = await execute(sql, params, connection);
+
+  return Number(result.insertId);
 }
 
 /**
  * Cập nhật các trường cơ bản của tour.
  */
 export async function updateAdminTourRecord(tourId, payload, connection = null) {
+  console.log("========== UPDATE TOUR ==========");
+  console.log(payload);
+
   await execute(
     `
       UPDATE tours
@@ -560,6 +576,7 @@ export async function updateAdminTourRecord(tourId, payload, connection = null) 
         slug = ?,
         title = ?,
         location = ?,
+        region = ?,
         departure_point = ?,
         category = ?,
         duration_days = ?,
@@ -575,19 +592,20 @@ export async function updateAdminTourRecord(tourId, payload, connection = null) 
       WHERE id = ?
     `,
     [
-      payload.slug,
-      payload.title,
-      payload.location,
-      payload.departurePoint,
-      payload.category,
-      payload.durationDays,
-      payload.durationLabel,
-      payload.price,
-      payload.imageUrl,
-      payload.description,
-      JSON.stringify(payload.highlights || []),
-      JSON.stringify(payload.inclusions || []),
-      payload.status,
+      payload.slug || '',
+      payload.title || '',
+      payload.location || '',
+      payload.region || '',
+      payload.departurePoint || '',
+      payload.category || '',
+      Number(payload.durationDays || 0),
+      payload.durationLabel || '',
+      Number(payload.price || 0),
+      payload.imageUrl || '',
+      payload.description || '',
+      JSON.stringify(payload.highlights ?? []),
+      JSON.stringify(payload.inclusions ?? []),
+      payload.status || 'active',
       payload.deleteFlg ? 1 : 0,
       Number(tourId),
     ],
@@ -598,16 +616,35 @@ export async function updateAdminTourRecord(tourId, payload, connection = null) 
 /**
  * Ghi lại toàn bộ itinerary hiện tại của tour theo kiểu xóa cũ, tạo mới để code dễ đọc hơn.
  */
-export async function replaceAdminTourItineraries(tourId, itineraryList, connection = null) {
-  await execute('DELETE FROM tour_itineraries WHERE tour_id = ?', [Number(tourId)], connection);
+export async function replaceAdminTourItineraries(
+  tourId,
+  itineraryList = [],
+  connection = null,
+) {
+  await execute(
+    "DELETE FROM tour_itineraries WHERE tour_id = ?",
+    [Number(tourId)],
+    connection,
+  );
 
-  for (const itineraryItem of itineraryList) {
+  for (const item of itineraryList) {
     await execute(
       `
-        INSERT INTO tour_itineraries (tour_id, day_number, title, description)
-        VALUES (?, ?, ?, ?)
+      INSERT INTO tour_itineraries
+      (
+        tour_id,
+        day_number,
+        title,
+        description
+      )
+      VALUES (?, ?, ?, ?)
       `,
-      [Number(tourId), itineraryItem.dayNumber, itineraryItem.title, itineraryItem.description],
+      [
+        Number(tourId),
+        Number(item.dayNumber || 1),
+        item.title || "",
+        item.description || "",
+      ],
       connection,
     );
   }
@@ -616,33 +653,45 @@ export async function replaceAdminTourItineraries(tourId, itineraryList, connect
 /**
  * Ghi lại toàn bộ departures hiện tại của tour theo kiểu xóa cũ, tạo mới để tránh diff phức tạp.
  */
-export async function replaceAdminTourDepartures(tourId, departureList, connection = null) {
-  await execute('DELETE FROM tour_departures WHERE tour_id = ?', [Number(tourId)], connection);
+export async function replaceAdminTourDepartures(
+  tourId,
+  departureList = [],
+  connection = null,
+) {
+  await execute(
+    "DELETE FROM tour_departures WHERE tour_id = ?",
+    [Number(tourId)],
+    connection,
+  );
 
   for (const departure of departureList) {
+    const seatsTotal = Number(departure.seatsTotal || 0);
+    const seatsRemaining = Number(departure.seatsRemaining || 0);
+
     await execute(
       `
-        INSERT INTO tour_departures (
-          tour_id,
-          departure_code,
-          departure_date,
-          slots_total,
-          slots_booked,
-          price,
-          label_text,
-          status
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tour_departures
+      (
+        tour_id,
+        departure_code,
+        departure_date,
+        slots_total,
+        slots_booked,
+        price,
+        label_text,
+        status
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         Number(tourId),
-        departure.departureCode,
-        departure.departureDate,
-        departure.seatsTotal,
-        departure.seatsBooked,
-        departure.price,
-        departure.labelText,
-        departure.status,
+        departure.departureCode || null,
+        departure.date,
+        seatsTotal,
+        Math.max(seatsTotal - seatsRemaining, 0),
+        Number(departure.price || 0),
+        departure.labelText || "",
+        departure.status || "open",
       ],
       connection,
     );

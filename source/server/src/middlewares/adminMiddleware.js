@@ -12,6 +12,8 @@ const STAFF_PERMISSIONS = [
   'admin.payments.read',
   'admin.payments.update_status',
   'admin.promotions.read',
+  'admin.promotions.create',
+  'admin.promotions.update',
 ];
 
 /**

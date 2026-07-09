@@ -42,15 +42,15 @@ function BookingPage() {
     async function loadTour() {
       try {
         const data = await getTourDetail(tourId);
+
         setTour(data);
         setErrorMessage('');
 
-        if (data?.departures?.[0]) {
-          setFormData((current) => ({
-            ...current,
-            departureId: current.departureId || data.departures[0].id,
-          }));
-        }
+        setFormData((current) => ({
+          ...current,
+          departureId: current.departureId || data.departures?.[0]?.id || '',
+          promotionCode: data.promotion?.code || '',
+        }));
       } catch (error) {
         setErrorMessage(error.message);
       }
@@ -66,10 +66,41 @@ function BookingPage() {
 
   // Tổng tiền tạm tính được suy ra trực tiếp từ số khách và giá của lịch đang chọn.
   const travelerCount = getTravelerCount(formData.travelerCount);
+  useEffect(() => {
+    async function autoQuote() {
+      if (!formData.departureId) return;
+
+      try {
+        const quote = await quoteBooking({
+          departureId: formData.departureId,
+          promotionCode: formData.promotionCode,
+          tourId,
+          travelers: travelerCount,
+        });
+
+        setPriceQuote(quote);
+        setPromotionMessage(quote.message);
+        setPromotionMessageType('success');
+      } catch (error) {
+        setPriceQuote(null);
+        setPromotionMessage(error.message);
+        setPromotionMessageType('error');
+      }
+    }
+
+    autoQuote();
+  }, [
+    formData.departureId,
+    formData.promotionCode,
+    travelerCount,
+    tourId,
+  ]);
   const fallbackSubtotalPrice = travelerCount * (selectedDeparture?.price ?? 0);
   const priceSummary = priceQuote ?? {
     discountAmount: 0,
     promotionCode: null,
+    promotionType: null,
+    promotionValue: 0,
     subtotalPrice: fallbackSubtotalPrice,
     totalPrice: fallbackSubtotalPrice,
   };
@@ -238,29 +269,54 @@ function BookingPage() {
             value={formData.travelerCount}
           />
 
-          <FormField
-            as="select"
-            label="Lịch khởi hành"
-            name="departureId"
-            onChange={handleChange}
-            options={tour.departures.map((item) => ({
-              value: item.id,
-              label: `${formatDate(item.date)} - ${item.label} - ${formatCurrency(item.price)}`,
-            }))}
-            value={formData.departureId}
-          />
+          <div className="form-field">
+            <span>Lịch khởi hành</span>
 
-          <div className="promotion-box">
+            <div className="departure-options">
+              {tour.departures.map((item) => (
+                <label
+                  key={item.id}
+                  className={`departure-option ${formData.departureId === item.id ? 'active' : ''
+                    }`}
+                >
+                  <input
+                    type="radio"
+                    name="departureId"
+                    value={item.id}
+                    checked={formData.departureId === item.id}
+                    onChange={handleChange}
+                    hidden
+                  />
 
+                  <div className="departure-option-content">
+                    <strong>{formatDate(item.date)}</strong>
+
+                    <span>{item.label}</span>
+
+                    <span>{formatCurrency(item.price)}</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="form-field">
             <FormField
+              label="Mã khuyến mãi"
+              name="promotionCode"
+              value={formData.promotionCode}
+              readOnly
+            />
+
+            {/* <FormField
               label="Mã khuyến mãi"
               name="promotionCode"
               onChange={handleChange}
               placeholder="TOURGROUP10"
               value={formData.promotionCode}
-            />
+            /> */}
 
-            <button
+            {/* <button
               className="button button-secondary"
               disabled={isApplyingPromotion}
               type="button"
@@ -269,7 +325,7 @@ function BookingPage() {
               {isApplyingPromotion
                 ? 'Đang kiểm tra...'
                 : 'Áp dụng'}
-            </button>
+            </button> */}
 
           </div>
 
@@ -293,7 +349,6 @@ function BookingPage() {
             placeholder="Ví dụ: ăn chay, cần xếp chỗ ngồi..."
             value={formData.note}
           />
-
           {errorMessage ? (
             <p className="error-message">
               {errorMessage}
@@ -352,9 +407,18 @@ function BookingPage() {
 
             <span>
               Khuyến mãi
-              {priceSummary.promotionCode
-                ? ` (${priceSummary.promotionCode})`
-                : ''}
+              {priceSummary.promotionCode && (
+                <>
+                  <br />
+                  <small>
+                    {priceSummary.promotionCode} (
+                    {priceSummary.promotionType === 'percent'
+                      ? `Giảm ${priceSummary.promotionValue}%`
+                      : `Giảm ${formatCurrency(priceSummary.promotionValue)}`}
+                    )
+                  </small>
+                </>
+              )}
             </span>
 
             <strong>

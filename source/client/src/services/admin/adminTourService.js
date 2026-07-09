@@ -123,3 +123,13 @@ export async function toggleAdminTourDeleteFlag(tourId) {
     method: 'DELETE',
   });
 }
+export const adminTourService = {
+  getTours: getAdminTours,
+  getTour: getAdminTourDetail,
+  createTour: createAdminTour,
+  updateTour: updateAdminTour,
+  updateTourStatus: updateAdminTourStatus,
+  toggleDeleteFlag: toggleAdminTourDeleteFlag,
+  downloadTemplate: downloadTourImportTemplate,
+  importTours: importAdminToursFromExcel,
+};

@@ -1,0 +1,23 @@
+// vite.config.js
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "file:///C:/Users/MINH%20NGHIA/OneDrive/M%C3%A1y%20t%C3%ADnh/LVTN/source/node_modules/vite/dist/node/index.js";
+import tailwindcss from "file:///C:/Users/MINH%20NGHIA/OneDrive/M%C3%A1y%20t%C3%ADnh/LVTN/source/node_modules/@tailwindcss/vite/dist/index.mjs";
+import react from "file:///C:/Users/MINH%20NGHIA/OneDrive/M%C3%A1y%20t%C3%ADnh/LVTN/source/node_modules/@vitejs/plugin-react/dist/index.js";
+var __vite_injected_original_import_meta_url = "file:///C:/Users/MINH%20NGHIA/OneDrive/M%C3%A1y%20t%C3%ADnh/LVTN/source/vite.config.js";
+var clientRoot = fileURLToPath(new URL("./client/", __vite_injected_original_import_meta_url));
+var vite_config_default = defineConfig({
+  root: clientRoot,
+  envDir: ".",
+  define: {
+    __API_BASE_URL__: JSON.stringify("/api")
+  },
+  plugins: [react(), tailwindcss()],
+  build: {
+    outDir: "../dist",
+    emptyOutDir: true
+  }
+});
+export {
+  vite_config_default as default
+};
+//# sourceMappingURL=data:application/json;base64,ewogICJ2ZXJzaW9uIjogMywKICAic291cmNlcyI6IFsidml0ZS5jb25maWcuanMiXSwKICAic291cmNlc0NvbnRlbnQiOiBbImNvbnN0IF9fdml0ZV9pbmplY3RlZF9vcmlnaW5hbF9kaXJuYW1lID0gXCJDOlxcXFxVc2Vyc1xcXFxNSU5IIE5HSElBXFxcXE9uZURyaXZlXFxcXE1cdTAwRTF5IHRcdTAwRURuaFxcXFxMVlROXFxcXHNvdXJjZVwiO2NvbnN0IF9fdml0ZV9pbmplY3RlZF9vcmlnaW5hbF9maWxlbmFtZSA9IFwiQzpcXFxcVXNlcnNcXFxcTUlOSCBOR0hJQVxcXFxPbmVEcml2ZVxcXFxNXHUwMEUxeSB0XHUwMEVEbmhcXFxcTFZUTlxcXFxzb3VyY2VcXFxcdml0ZS5jb25maWcuanNcIjtjb25zdCBfX3ZpdGVfaW5qZWN0ZWRfb3JpZ2luYWxfaW1wb3J0X21ldGFfdXJsID0gXCJmaWxlOi8vL0M6L1VzZXJzL01JTkglMjBOR0hJQS9PbmVEcml2ZS9NJUMzJUExeSUyMHQlQzMlQURuaC9MVlROL3NvdXJjZS92aXRlLmNvbmZpZy5qc1wiO2ltcG9ydCB7IGZpbGVVUkxUb1BhdGggfSBmcm9tICdub2RlOnVybCc7XHJcbmltcG9ydCB7IGRlZmluZUNvbmZpZyB9IGZyb20gJ3ZpdGUnO1xyXG5pbXBvcnQgdGFpbHdpbmRjc3MgZnJvbSAnQHRhaWx3aW5kY3NzL3ZpdGUnO1xyXG5pbXBvcnQgcmVhY3QgZnJvbSAnQHZpdGVqcy9wbHVnaW4tcmVhY3QnO1xyXG5cclxuY29uc3QgY2xpZW50Um9vdCA9IGZpbGVVUkxUb1BhdGgobmV3IFVSTCgnLi9jbGllbnQvJywgaW1wb3J0Lm1ldGEudXJsKSk7XHJcblxyXG5leHBvcnQgZGVmYXVsdCBkZWZpbmVDb25maWcoe1xyXG4gIHJvb3Q6IGNsaWVudFJvb3QsXHJcbiAgZW52RGlyOiAnLicsXHJcbiAgZGVmaW5lOiB7XHJcbiAgICBfX0FQSV9CQVNFX1VSTF9fOiBKU09OLnN0cmluZ2lmeSgnL2FwaScpLFxyXG4gIH0sXHJcbiAgcGx1Z2luczogW3JlYWN0KCksIHRhaWx3aW5kY3NzKCldLFxyXG4gIGJ1aWxkOiB7XHJcbiAgICBvdXREaXI6ICcuLi9kaXN0JyxcclxuICAgIGVtcHR5T3V0RGlyOiB0cnVlLFxyXG4gIH0sXHJcbn0pO1xyXG4iXSwKICAibWFwcGluZ3MiOiAiO0FBQWlXLFNBQVMscUJBQXFCO0FBQy9YLFNBQVMsb0JBQW9CO0FBQzdCLE9BQU8saUJBQWlCO0FBQ3hCLE9BQU8sV0FBVztBQUhxTSxJQUFNLDJDQUEyQztBQUt4USxJQUFNLGFBQWEsY0FBYyxJQUFJLElBQUksYUFBYSx3Q0FBZSxDQUFDO0FBRXRFLElBQU8sc0JBQVEsYUFBYTtBQUFBLEVBQzFCLE1BQU07QUFBQSxFQUNOLFFBQVE7QUFBQSxFQUNSLFFBQVE7QUFBQSxJQUNOLGtCQUFrQixLQUFLLFVBQVUsTUFBTTtBQUFBLEVBQ3pDO0FBQUEsRUFDQSxTQUFTLENBQUMsTUFBTSxHQUFHLFlBQVksQ0FBQztBQUFBLEVBQ2hDLE9BQU87QUFBQSxJQUNMLFFBQVE7QUFBQSxJQUNSLGFBQWE7QUFBQSxFQUNmO0FBQ0YsQ0FBQzsiLAogICJuYW1lcyI6IFtdCn0K

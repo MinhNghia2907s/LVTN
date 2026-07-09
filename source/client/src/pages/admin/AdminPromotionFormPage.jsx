@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { adminPromotionService } from '../../services/admin/adminPromotionService';
 import FormField from '../../components/FormField.jsx';
+import { adminTourService } from '../../services/admin/adminTourService';
 
 function AdminPromotionFormPage() {
   const { id } = useParams();
@@ -10,6 +11,7 @@ function AdminPromotionFormPage() {
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [tourOptions, setTourOptions] = useState([]);
 
   const [formData, setFormData] = useState({
     code: '',
@@ -19,8 +21,25 @@ function AdminPromotionFormPage() {
     minTravelers: 1,
     status: 'active',
     startsAt: '',
-    endsAt: ''
+    endsAt: '',
+    tourIds: []
   });
+  const loadTours = async () => {
+    try {
+      const tours = await adminTourService.getTours();
+
+      console.log("Tours:", tours);
+      console.log(tours[0]);
+
+      setTourOptions(tours);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  useEffect(() => {
+    loadTours();
+  }, []);
 
   useEffect(() => {
     if (isEditMode) {
@@ -117,20 +136,46 @@ function AdminPromotionFormPage() {
                 placeholder="VD: Ưu đãi chào hè"
               />
 
+              <label className="form-field">
+                <span>Áp dụng cho tour</span>
+
+                <select
+                  name="tourIds"
+                  value={formData.tourIds[0] || ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      tourIds: e.target.value ? [Number(e.target.value)] : []
+                    }))
+                  }
+                >
+                  <option value="">-- Chọn tour --</option>
+
+                  {tourOptions.map((tour) => (
+                    <option key={tour.id} value={tour.id}>
+                      {tour.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <FormField
                 as="select"
                 label="Loại giảm giá"
                 name="discountType"
-                onChange={handleInputChange}
                 value={formData.discountType}
+                onChange={handleInputChange}
                 options={[
-                  { value: 'percent', label: 'Theo phần trăm (%)' },
-                  { value: 'fixed', label: 'Số tiền cố định (đ)' }
+                  { value: 'percent', label: 'Giảm theo phần trăm (%)' },
+                  { value: 'fixed', label: 'Giảm theo số tiền (VNĐ)' },
                 ]}
               />
-
               <FormField
-                label="Giá trị giảm"
+                label={
+                  formData.discountType === 'percent'
+                    ? 'Phần trăm giảm (%)'
+                    : 'Số tiền giảm (VNĐ)'
+                }
                 name="discountValue"
                 type="number"
                 onChange={handleInputChange}
