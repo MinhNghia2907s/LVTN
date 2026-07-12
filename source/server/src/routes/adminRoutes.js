@@ -8,6 +8,7 @@ import {
   getAdminPayment,
   getAdminTour,
   getAdminUser,
+  hideAdminTour,
   listAdminBookings,
   listAdminPayments,
   listAdminTours,
@@ -17,9 +18,12 @@ import {
   removeAdminBooking,
   removeAdminTour,
   removeAdminUser,
+  restoreAdminTour,
+  showAdminTour,
   updateAdminBookingStatus,
   updateAdminPaymentStatus,
   updateAdminTour,
+  updateAdminTourStatus,
   updateAdminUser,
   listAdminPromotions,
   getAdminPromotion,
@@ -66,6 +70,10 @@ adminRouter.post(
 adminRouter.get('/tours/:tourId', authorizeAdminPermission('admin.tours.read'), getAdminTour);
 adminRouter.post('/tours', authorizeAdminPermission('admin.tours.create'), createAdminTour);
 adminRouter.put('/tours/:tourId', authorizeAdminPermission('admin.tours.update'), updateAdminTour);
+adminRouter.patch('/tours/:tourId/status', authorizeAdminPermission('admin.tours.update'), updateAdminTourStatus);
+adminRouter.patch('/tours/:tourId/hide', authorizeAdminPermission('admin.tours.update'), hideAdminTour);
+adminRouter.patch('/tours/:tourId/show', authorizeAdminPermission('admin.tours.update'), showAdminTour);
+adminRouter.patch('/tours/:tourId/restore', authorizeAdminPermission('admin.tours.delete'), restoreAdminTour);
 adminRouter.delete('/tours/:tourId', authorizeAdminPermission('admin.tours.delete'), removeAdminTour);
 
 // Booking

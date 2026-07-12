@@ -85,7 +85,7 @@ function TourListPage() {
         tour.title.toLowerCase().includes(normalizedKeyword) ||
         tour.location.toLowerCase().includes(normalizedKeyword) ||
         tour.category.toLowerCase().includes(normalizedKeyword) ||
-        tour.region.toLowerCase().includes(normalizedKeyword);
+        String(tour.region || '').toLowerCase().includes(normalizedKeyword);
       const matchesCategory = category === 'all' || tour.category === category;
       const matchesRegion = region === 'all' || tour.region === region;
 
@@ -127,13 +127,20 @@ function TourListPage() {
       <section className="filters-panel">
         <div className="region-segment-panel">
           <div>
-            <span className="section-eyebrow">Vùng miền</span>
-            <h2>Chia tour theo miền Bắc, Trung, Nam</h2>
+            <span className="section-eyebrow">Gợi ý theo điểm đến</span>
+            <h2>Khám phá hành trình theo từng miền</h2>
+            <p className="helper-text">
+              Chọn khu vực bạn muốn ghé thăm để xem nhanh các tour đang mở bán.
+            </p>
           </div>
 
           <div className="region-segment-group" role="tablist" aria-label="Lọc tour theo vùng miền">
-            {TOUR_REGION_FILTER_OPTIONS.map((option) => (
+            {TOUR_REGION_FILTER_OPTIONS.map((option) => {
+              const optionTotal = regionStats[option.value] ?? 0;
+
+              return (
               <button
+                aria-label={`${option.label}: ${optionTotal} tour`}
                 aria-selected={region === option.value}
                 className={region === option.value ? 'region-segment active' : 'region-segment'}
                 key={option.value}
@@ -142,9 +149,10 @@ function TourListPage() {
                 onClick={() => setRegion(option.value)}
               >
                 <span>{option.label}</span>
-                <strong>{regionStats[option.value] ?? 0}</strong>
+                <strong>{optionTotal} tour</strong>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -159,11 +167,11 @@ function TourListPage() {
         </label>
 
         <label className="form-field">
-          <span>Loại tour</span>
+          <span>Nhóm trải nghiệm</span>
           <select value={category} onChange={(event) => setCategory(event.target.value)}>
             {categories.map((item) => (
               <option key={item} value={item}>
-                {item === 'all' ? 'Tất cả' : item}
+                {item === 'all' ? 'Tất cả nhóm trải nghiệm' : item}
               </option>
             ))}
           </select>

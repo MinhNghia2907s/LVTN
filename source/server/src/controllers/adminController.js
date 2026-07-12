@@ -12,13 +12,17 @@ import {
   getAdminPaymentList as getAdminPaymentListService,
   getAdminTourDetail as getAdminTourDetailService,
   getAdminTourList as getAdminTourListService,
+  hideTourByAdmin as hideTourByAdminService,
   getAdminUserDetail as getAdminUserDetailService,
   getAdminUserList as getAdminUserListService,
   importToursByAdmin as importToursByAdminService,
   refundPaymentByAdmin as refundPaymentByAdminService,
+  restoreTourByAdmin as restoreTourByAdminService,
+  showTourByAdmin as showTourByAdminService,
   updateBookingStatusByAdmin as updateBookingStatusByAdminService,
   updatePaymentStatusByAdmin as updatePaymentStatusByAdminService,
   updateTourByAdmin as updateTourByAdminService,
+  updateTourStatusByAdmin as updateTourStatusByAdminService,
   getAdminPromotionList as getAdminPromotionListService,
   getAdminPromotionDetail as getAdminPromotionDetailService,
   createPromotionByAdmin as createPromotionByAdminService,
@@ -172,6 +176,58 @@ export async function updateAdminTour(req, res, next) {
     const { tourId } = req.params;
     const tour = await updateTourByAdminService(tourId, req.body);
     return sendSuccess(res, tour, 'Cập nhật tour thành công.');
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Cập nhật trạng thái tour bằng endpoint riêng, không cần gửi lại toàn bộ form tour.
+ */
+export async function updateAdminTourStatus(req, res, next) {
+  try {
+    const { tourId } = req.params;
+    const tour = await updateTourStatusByAdminService(tourId, req.body?.status);
+    return sendSuccess(res, tour, 'Cập nhật trạng thái tour thành công.');
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Tạm ẩn tour khỏi phía khách hàng.
+ */
+export async function hideAdminTour(req, res, next) {
+  try {
+    const { tourId } = req.params;
+    const tour = await hideTourByAdminService(tourId);
+    return sendSuccess(res, tour, 'Tạm ẩn tour thành công.');
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Mở bán lại tour.
+ */
+export async function showAdminTour(req, res, next) {
+  try {
+    const { tourId } = req.params;
+    const tour = await showTourByAdminService(tourId);
+    return sendSuccess(res, tour, 'Mở bán tour thành công.');
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Khôi phục tour đã xóa mềm.
+ */
+export async function restoreAdminTour(req, res, next) {
+  try {
+    const { tourId } = req.params;
+    const tour = await restoreTourByAdminService(tourId);
+    return sendSuccess(res, tour, 'Khôi phục tour thành công.');
   } catch (error) {
     return next(error);
   }

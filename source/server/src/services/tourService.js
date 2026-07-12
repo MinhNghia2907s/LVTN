@@ -1,7 +1,7 @@
 import {
   findAllTours,
   findFeaturedTours,
-  findTestimonials,
+  findFeaturedReviews,
   findTourById,
 } from '../models/tourModel.js';
 import { ApiError } from '../utils/apiError.js';
@@ -38,10 +38,10 @@ export async function getFeaturedTours(limit) {
 }
 
 /**
- * Lấy testimonials cho landing page.
+ * Lấy reviews nổi bật cho landing page.
  */
-export async function getLandingTestimonials() {
-  return findTestimonials();
+export async function getLandingReviews() {
+  return findFeaturedReviews();
 }
 
 /**

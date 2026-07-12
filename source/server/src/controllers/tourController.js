@@ -1,6 +1,6 @@
 import {
   getFeaturedTours,
-  getLandingTestimonials,
+  getLandingReviews,
   getTourDetail,
   getTours,
 } from '../services/tourService.js';
@@ -43,12 +43,12 @@ export async function getTour(req, res, next) {
 }
 
 /**
- * Trả testimonials hiển thị trên landing page.
+ * Trả reviews nổi bật hiển thị trên landing page.
  */
-export async function listTestimonials(req, res, next) {
+export async function listLandingReviews(req, res, next) {
   try {
-    const testimonials = await getLandingTestimonials();
-    return sendSuccess(res, testimonials, 'Lấy testimonial thành công.');
+    const reviews = await getLandingReviews();
+    return sendSuccess(res, reviews, 'Lấy review thành công.');
   } catch (error) {
     return next(error);
   }

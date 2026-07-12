@@ -1,5 +1,6 @@
 import { execute, select } from '../config/database.js';
 import { parseJsonValue, toNumber } from '../utils/dbHelpers.js';
+import { getTourRegionSearchValues, normalizeTourRegion } from '../utils/tourRegions.js';
 
 /**
  * Tour summary là format chung cho card/listing và cũng là nền của trang chi tiết.
@@ -7,7 +8,7 @@ import { parseJsonValue, toNumber } from '../utils/dbHelpers.js';
 function mapTourSummary(row) {
   return {
     category: row.category,
-    region: row.region,
+    region: normalizeTourRegion(row.region) || row.region,
     departurePoint: row.departure_point,
     description: row.description,
     duration: row.duration_label,
@@ -70,7 +71,7 @@ function mapDepartureRow(row, includeInternal = false) {
  * Query danh sách tour với bộ lọc từ frontend, filter được đẩy xuống SQL thay vì lọc trong RAM.
  */
 export async function findAllTours(filters = {}, connection = null) {
-  const conditions = [`t.status = 'published'`];
+  const conditions = [`t.status = 'published'`, `t.delete_flg = 0`];
   const params = [];
 
   const normalizedKeyword = String(filters.keyword || '').trim().toLowerCase();
@@ -93,8 +94,14 @@ export async function findAllTours(filters = {}, connection = null) {
     params.push(filters.category);
   }
   if (filters.region && filters.region !== 'all') {
-    conditions.push('t.region = ?');
-    params.push(filters.region);
+    const regionValues = getTourRegionSearchValues(filters.region);
+
+    if (!regionValues.length) {
+      conditions.push('1 = 0');
+    } else {
+      conditions.push(`t.region IN (${regionValues.map(() => '?').join(', ')})`);
+      params.push(...regionValues);
+    }
   }
 
   if (normalizedLocation) {
@@ -198,7 +205,7 @@ export async function findFeaturedTours(limit = 3, connection = null) {
         highlights_json,
         inclusions_json
       FROM tours
-      WHERE status = 'published'
+      WHERE status = 'published' AND delete_flg = 0
       ORDER BY rating DESC, review_count DESC, id ASC
       -- MySQL ở môi trường local hiện tại báo lỗi với prepared placeholder trong LIMIT.
       -- Sau khi ép kiểu chặt về số nguyên dương, có thể nội suy trực tiếp mà vẫn an toàn.
@@ -212,14 +219,27 @@ export async function findFeaturedTours(limit = 3, connection = null) {
 }
 
 /**
- * Landing page dùng testimonials riêng, được map về shape `name/role/content` mà UI đang đọc.
+ * Landing page dùng reviews nổi bật, được map về shape `name/role/content` mà UI đang đọc.
  */
-export async function findTestimonials(connection = null) {
+export async function findFeaturedReviews(connection = null) {
   const rows = await select(
     `
-      SELECT id, user_name, role_label, content
-      FROM testimonials
-      ORDER BY sort_order ASC, id ASC
+      SELECT
+        r.id,
+        COALESCE(NULLIF(u.full_name, ''), u.username) AS user_name,
+        COALESCE(NULLIF(r.title, ''), t.title) AS role_label,
+        r.content
+      FROM reviews r
+      INNER JOIN users u
+        ON u.id = r.user_id
+        AND u.delete_flg = 0
+      INNER JOIN tours t
+        ON t.id = r.tour_id
+        AND t.delete_flg = 0
+        AND t.status = 'published'
+      WHERE TRIM(r.content) <> ''
+      ORDER BY r.is_featured DESC, r.rating DESC, r.created_at DESC, r.id DESC
+      LIMIT 6
     `,
     [],
     connection,
@@ -287,6 +307,7 @@ AND (p.ends_at IS NULL OR p.ends_at >= NOW())
 
 WHERE t.id=?
 AND t.status='published'
+AND t.delete_flg = 0
 LIMIT 1
     `,
     [normalizedTourId],

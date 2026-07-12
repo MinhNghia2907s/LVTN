@@ -1,5 +1,6 @@
 import { execute, select } from '../config/database.js';
 import { formatDateOnly, formatDateTimeMinute, parseJsonValue, toNumber } from '../utils/dbHelpers.js';
+import { normalizeTourRegion } from '../utils/tourRegions.js';
 
 /**
  * Tầng model admin chịu trách nhiệm:
@@ -74,7 +75,7 @@ function mapAdminTourRow(row) {
     inclusions: parseJsonValue(row.inclusions_json, []),
     highlights: parseJsonValue(row.highlights_json, []),
     location: row.location,
-    region: row.region,
+    region: normalizeTourRegion(row.region) || row.region,
     openDepartures: toNumber(row.open_departures),
     price: toNumber(row.price),
     rating: toNumber(row.rating),
@@ -86,6 +87,40 @@ function mapAdminTourRow(row) {
     totalDepartures: toNumber(row.total_departures),
     updatedAt: row.updated_at,
   };
+}
+
+function normalizeDateValue(value) {
+  return String(value || '').slice(0, 10);
+}
+
+function hasDepartureContentChanged(existingDeparture, nextDeparture) {
+  return (
+    existingDeparture.departure_code !== (nextDeparture.departureCode || '') ||
+    normalizeDateValue(existingDeparture.departure_date) !== normalizeDateValue(nextDeparture.departureDate ?? nextDeparture.date) ||
+    toNumber(existingDeparture.slots_total) !== Number(nextDeparture.seatsTotal || 0) ||
+    toNumber(existingDeparture.price) !== Number(nextDeparture.price || 0) ||
+    String(existingDeparture.label_text || '') !== String(nextDeparture.labelText || '')
+  );
+}
+
+function buildVersionedDepartureCode(baseCode, existingCodes) {
+  const normalizedBaseCode = String(baseCode || 'DEP').trim() || 'DEP';
+
+  if (!existingCodes.has(normalizedBaseCode)) {
+    existingCodes.add(normalizedBaseCode);
+    return normalizedBaseCode;
+  }
+
+  let suffix = 1;
+  let candidate = `${normalizedBaseCode}-V${suffix}`;
+
+  while (existingCodes.has(candidate)) {
+    suffix += 1;
+    candidate = `${normalizedBaseCode}-V${suffix}`;
+  }
+
+  existingCodes.add(candidate);
+  return candidate;
 }
 
 /**
@@ -594,7 +629,7 @@ export async function updateAdminTourRecord(tourId, payload, connection = null) 
       payload.description || '',
       JSON.stringify(payload.highlights ?? []),
       JSON.stringify(payload.inclusions ?? []),
-      payload.status || 'active',
+      payload.status || 'draft',
       payload.deleteFlg ? 1 : 0,
       Number(tourId),
     ],
@@ -640,48 +675,185 @@ export async function replaceAdminTourItineraries(
 }
 
 /**
- * Ghi lại toàn bộ departures hiện tại của tour theo kiểu xóa cũ, tạo mới để tránh diff phức tạp.
+ * Đồng bộ departures mà không xóa các dòng đã có booking tham chiếu.
  */
-export async function replaceAdminTourDepartures(
-  tourId,
-  departureList = [],
-  connection = null,
-) {
-  await execute(
-    "DELETE FROM tour_departures WHERE tour_id = ?",
-    [Number(tourId)],
+export async function replaceAdminTourDepartures(tourId, departureList = [], connection = null) {
+  const normalizedTourId = Number(tourId);
+  const existingRows = await select(
+    `
+      SELECT
+        d.id,
+        d.departure_code,
+        d.departure_date,
+        d.slots_total,
+        d.slots_booked,
+        d.price,
+        d.label_text,
+        d.status,
+        COUNT(b.id) AS booking_count
+      FROM tour_departures d
+      LEFT JOIN bookings b ON b.departure_id = d.id
+      WHERE d.tour_id = ?
+      GROUP BY
+        d.id,
+        d.departure_code,
+        d.departure_date,
+        d.slots_total,
+        d.slots_booked,
+        d.price,
+        d.label_text,
+        d.status
+    `,
+    [normalizedTourId],
     connection,
   );
+  const existingById = new Map(existingRows.map((row) => [toNumber(row.id, null), row]));
+  const existingByCode = new Map(existingRows.map((row) => [row.departure_code, row]));
+  const existingCodes = new Set(existingRows.map((row) => row.departure_code));
+  const syncedIds = new Set();
 
   for (const departure of departureList) {
-    const seatsTotal = Number(departure.seatsTotal || 0);
+    const departureDate = departure.departureDate ?? departure.date ?? null;
+    const matchedDeparture =
+      existingById.get(Number(departure.id) || null) ||
+      existingByCode.get(departure.departureCode || null) ||
+      null;
+    const currentBookedSeats = matchedDeparture ? toNumber(matchedDeparture.slots_booked) : 0;
+    const hasBookings = matchedDeparture ? toNumber(matchedDeparture.booking_count) > 0 : false;
+    const requestedTotalSeats = Number(departure.seatsTotal || 0);
+    const seatsTotal = Math.max(requestedTotalSeats, currentBookedSeats);
     const seatsRemaining = Number(departure.seatsRemaining || 0);
+    const seatsBooked = matchedDeparture ? currentBookedSeats : Math.max(seatsTotal - seatsRemaining, 0);
+
+    if (matchedDeparture) {
+      const departureId = toNumber(matchedDeparture.id);
+      syncedIds.add(departureId);
+
+      if (hasBookings && hasDepartureContentChanged(matchedDeparture, departure)) {
+        await execute(
+          `
+            UPDATE tour_departures
+            SET status = 'closed', updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND tour_id = ?
+          `,
+          [departureId, normalizedTourId],
+          connection,
+        );
+
+        const nextDepartureCode = buildVersionedDepartureCode(departure.departureCode || matchedDeparture.departure_code, existingCodes);
+
+        await execute(
+          `
+            INSERT INTO tour_departures
+            (
+              tour_id,
+              departure_code,
+              departure_date,
+              slots_total,
+              slots_booked,
+              price,
+              label_text,
+              status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `,
+          [
+            normalizedTourId,
+            nextDepartureCode,
+            departureDate,
+            Number(departure.seatsTotal || 0),
+            0,
+            Number(departure.price || 0),
+            departure.labelText || '',
+            departure.status || 'open',
+          ],
+          connection,
+        );
+        continue;
+      }
+
+      await execute(
+        `
+          UPDATE tour_departures
+          SET
+            departure_code = ?,
+            departure_date = ?,
+            slots_total = ?,
+            slots_booked = ?,
+            price = ?,
+            label_text = ?,
+            status = ?,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND tour_id = ?
+        `,
+        [
+          departure.departureCode || null,
+          departureDate,
+          seatsTotal,
+          seatsBooked,
+          Number(departure.price || 0),
+          departure.labelText || '',
+          departure.status || 'open',
+          departureId,
+          normalizedTourId,
+        ],
+        connection,
+      );
+      continue;
+    }
 
     await execute(
       `
-      INSERT INTO tour_departures
-      (
-        tour_id,
-        departure_code,
-        departure_date,
-        slots_total,
-        slots_booked,
-        price,
-        label_text,
-        status
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO tour_departures
+        (
+          tour_id,
+          departure_code,
+          departure_date,
+          slots_total,
+          slots_booked,
+          price,
+          label_text,
+          status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
-        Number(tourId),
+        normalizedTourId,
         departure.departureCode || null,
-        departure.date,
+        departureDate,
         seatsTotal,
-        Math.max(seatsTotal - seatsRemaining, 0),
+        seatsBooked,
         Number(departure.price || 0),
-        departure.labelText || "",
-        departure.status || "open",
+        departure.labelText || '',
+        departure.status || 'open',
       ],
+      connection,
+    );
+  }
+
+  for (const existingDeparture of existingRows) {
+    const departureId = toNumber(existingDeparture.id);
+
+    if (syncedIds.has(departureId)) {
+      continue;
+    }
+
+    if (toNumber(existingDeparture.booking_count) > 0) {
+      await execute(
+        `
+          UPDATE tour_departures
+          SET status = 'closed', updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND tour_id = ?
+        `,
+        [departureId, normalizedTourId],
+        connection,
+      );
+      continue;
+    }
+
+    await execute(
+      'DELETE FROM tour_departures WHERE id = ? AND tour_id = ?',
+      [departureId, normalizedTourId],
       connection,
     );
   }
@@ -698,6 +870,40 @@ export async function softDeleteAdminTourById(tourId, connection = null) {
       WHERE id = ?
     `,
     [Number(tourId)],
+    connection,
+  );
+
+  return findAdminTourById(tourId, connection);
+}
+
+/**
+ * Cập nhật các trường vòng đời tour mà không đụng tới nội dung, lịch trình hoặc lịch khởi hành.
+ */
+export async function updateAdminTourLifecycleById(tourId, updates, connection = null) {
+  const assignments = [];
+  const params = [];
+
+  if (updates.status !== undefined) {
+    assignments.push('status = ?');
+    params.push(updates.status);
+  }
+
+  if (updates.deleteFlg !== undefined) {
+    assignments.push('delete_flg = ?');
+    params.push(updates.deleteFlg ? 1 : 0);
+  }
+
+  if (!assignments.length) {
+    return findAdminTourById(tourId, connection);
+  }
+
+  await execute(
+    `
+      UPDATE tours
+      SET ${assignments.join(', ')}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `,
+    [...params, Number(tourId)],
     connection,
   );
 

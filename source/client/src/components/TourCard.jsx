@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '../utils/formatters.js';
 import { handleTourImageError } from '../utils/tourImageFallback.js';
+import { getTourRegionLabel } from '../utils/tourRegions.js';
 
 function TourCard({ tour }) {
   let finalPrice = tour.price;
@@ -46,7 +47,7 @@ function TourCard({ tour }) {
         {tour.promotion && (
           <div className="tour-promotion">
             <span className="promotion-badge">
-              🎁 {tour.promotion.code}
+              {tour.promotion.code}
             </span>
 
             <small>
@@ -62,10 +63,12 @@ function TourCard({ tour }) {
         <p>{tour.description}</p>
 
         <div className="tour-card-meta">
-          <span>📍 {tour.location}</span>
+          <span>{getTourRegionLabel(tour.region)}</span>
+
+          <span>{tour.location}</span>
 
           <span>
-            ⭐ {tour.rating}/5 ({tour.reviewCount})
+            {tour.rating}/5 ({tour.reviewCount})
           </span>
         </div>
 
@@ -96,7 +99,7 @@ function TourCard({ tour }) {
             className="button button-secondary"
             to={`/tours/${tour.id}`}
           >
-            Xem chi tiết →
+            Xem chi tiết
           </Link>
 
         </div>

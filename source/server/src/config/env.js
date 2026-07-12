@@ -31,6 +31,8 @@ export const env = {
   payosReturnUrl: process.env.PAYOS_RETURN_URL || '',
   payosWebhookUrl: process.env.PAYOS_WEBHOOK_URL || `${appUrl}/api/payments/payos/webhook`,
   geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiTimeoutMs: Number(process.env.GEMINI_TIMEOUT_MS || 20000),
   refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '1d',
   refreshTokenSecret:
     process.env.REFRESH_TOKEN_SECRET || 'change_me_for_real_project_refresh',

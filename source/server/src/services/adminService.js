@@ -17,6 +17,7 @@ import {
   softDeleteAdminTourById,
   updateAdminBookingByRecordId,
   updateAdminPaymentByRecordId,
+  updateAdminTourLifecycleById,
   updateAdminTourRecord,
   updateAdminUserById,
 } from '../models/adminModel.js';
@@ -257,6 +258,7 @@ function normalizeDepartureList(tourId, departures, fallbackPrice) {
       const departureDate = String(departure.departureDate ?? departure.date ?? '').trim();
 
       return {
+        id: Number(departure.id) || null,
         departureCode:
           String(departure.departureCode || '').trim() ||
           `DEP-${tourId}-${index + 1}-${Date.now().toString().slice(-4)}`,
@@ -775,6 +777,62 @@ export async function updateTourByAdmin(tourId, payload) {
   } catch (error) {
     mapDuplicateWriteError(error);
   }
+}
+
+/**
+ * Đổi trạng thái nghiệp vụ của tour mà không ghi lại payload nội dung.
+ */
+export async function updateTourStatusByAdmin(tourId, status) {
+  const nextStatus = String(status || '').trim();
+
+  if (!TOUR_STATUSES.includes(nextStatus)) {
+    throw new ApiError(400, 'Trạng thái tour không hợp lệ.');
+  }
+
+  const tour = await findAdminTourById(tourId);
+
+  if (!tour) {
+    throw new ApiError(404, 'Không tìm thấy tour.');
+  }
+
+  if (tour.deleteFlg) {
+    throw new ApiError(400, 'Tour đã xóa mềm. Vui lòng khôi phục tour trước khi đổi trạng thái.');
+  }
+
+  return updateAdminTourLifecycleById(tourId, {
+    deleteFlg: false,
+    status: nextStatus,
+  });
+}
+
+/**
+ * Tạm ẩn tour khỏi phía khách hàng nhưng vẫn giữ trong danh sách admin.
+ */
+export function hideTourByAdmin(tourId) {
+  return updateTourStatusByAdmin(tourId, 'archived');
+}
+
+/**
+ * Mở bán lại tour đang ở trạng thái nháp hoặc tạm ẩn.
+ */
+export function showTourByAdmin(tourId) {
+  return updateTourStatusByAdmin(tourId, 'published');
+}
+
+/**
+ * Khôi phục tour đã xóa mềm. Tour archived được đưa về draft để admin kiểm tra trước khi mở bán.
+ */
+export async function restoreTourByAdmin(tourId) {
+  const tour = await findAdminTourById(tourId);
+
+  if (!tour) {
+    throw new ApiError(404, 'Không tìm thấy tour.');
+  }
+
+  return updateAdminTourLifecycleById(tourId, {
+    deleteFlg: false,
+    status: tour.status === 'archived' ? 'draft' : tour.status,
+  });
 }
 
 /**

@@ -745,6 +745,59 @@ button {
   gap: 8px;
 }
 
+.region-segment-panel {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.region-segment-panel h2 {
+  margin: 6px 0 0;
+  font-size: clamp(1.35rem, 2.4vw, 2rem);
+  line-height: 1.1;
+}
+
+.region-segment-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.region-segment {
+  min-height: 74px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(16, 35, 60, 0.1);
+  border-radius: 18px;
+  background: var(--surface-soft);
+  color: var(--ink-strong);
+  text-align: left;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.region-segment:hover {
+  transform: translateY(-1px);
+  border-color: rgba(239, 123, 69, 0.32);
+}
+
+.region-segment.active {
+  border-color: rgba(239, 123, 69, 0.4);
+  background: var(--accent-pale);
+}
+
+.region-segment span {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.region-segment strong {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
 .input-shell {
   position: relative;
 }
@@ -804,6 +857,85 @@ button {
   border-radius: 16px;
   background: rgba(45, 143, 123, 0.12);
   color: #1a6759;
+}
+
+.admin-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 80;
+  width: min(420px, calc(100vw - 32px));
+  border: 1px solid rgba(45, 143, 123, 0.18);
+  background: rgba(238, 250, 246, 0.98);
+  box-shadow: 0 22px 48px -24px rgba(16, 35, 60, 0.5);
+  font-weight: 700;
+  animation: admin-toast-enter 0.22s ease-out;
+}
+
+@keyframes admin-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chatbot-markdown p {
+  margin: 0;
+}
+
+.chatbot-markdown p + p,
+.chatbot-markdown ul,
+.chatbot-markdown ol {
+  margin-top: 8px;
+}
+
+.chatbot-markdown ul,
+.chatbot-markdown ol {
+  padding-left: 18px;
+}
+
+.chatbot-markdown li + li {
+  margin-top: 4px;
+}
+
+.chatbot-scrollarea {
+  scrollbar-color: transparent transparent;
+  scrollbar-width: none;
+}
+
+.chatbot-scrollarea-visible {
+  scrollbar-color: rgba(100, 116, 139, 0.42) transparent;
+  scrollbar-width: thin;
+}
+
+.chatbot-scrollarea::-webkit-scrollbar {
+  width: 0;
+}
+
+.chatbot-scrollarea-visible::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chatbot-scrollarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chatbot-scrollarea::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.chatbot-scrollarea-visible::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.42);
+}
+
+.chatbot-scrollarea-visible::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 85, 105, 0.62);
 }
 
 .payos-status-panel {
@@ -1254,6 +1386,10 @@ button {
   .form-card,
   .filters-panel {
     padding: 18px;
+  }
+
+  .region-segment-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .pagination-bar {

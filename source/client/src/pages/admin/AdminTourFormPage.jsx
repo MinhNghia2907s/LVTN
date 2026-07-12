@@ -63,6 +63,7 @@ function createEmptyDepartureItem(index) {
 function createEmptyFormState() {
   return {
     category: '',
+    deleteFlg: false,
     region: '',
     departurePoint: '',
     departures: [createEmptyDepartureItem(1)],
@@ -88,6 +89,7 @@ function mapDepartureToFormState(tour, departure, index) {
   return {
     date: departure.date ?? '',
     departureCode: departure.departureCode ?? `DEP-${tour.id}-${index + 1}`,
+    id: departure.id ?? null,
     labelText: departure.labelText ?? '',
     price: departure.price ?? tour.price,
     seatsRemaining: departure.seatsRemaining ?? 0,
@@ -114,6 +116,7 @@ function mapItineraryToFormState(item, index) {
 function createFormStateFromTour(tour) {
   return {
     category: tour.category ?? '',
+    deleteFlg: Boolean(tour.deleteFlg),
     region: tour.region ?? '',
     departurePoint: tour.departurePoint ?? '',
     departures: tour.departures?.length
@@ -178,7 +181,7 @@ function buildPayload(formData) {
 
     status: formData.status,
 
-    deleteFlg: false,
+    deleteFlg: Boolean(formData.deleteFlg),
 
     itinerary: formData.itinerary.map((item, index) => ({
       dayNumber: Number(item.dayNumber) || index + 1,
@@ -189,6 +192,7 @@ function buildPayload(formData) {
     departures: formData.departures.map((departure, index) => ({
       departureCode: departure.departureCode || `DEP-AUTO-${index + 1}`,
       date: departure.date,
+      id: departure.id ?? null,
       labelText: departure.labelText,
       price: Number(departure.price) || 0,
       seatsTotal: Number(departure.seatsTotal) || 0,
@@ -394,14 +398,13 @@ function AdminTourFormPage() {
 
       if (isEditMode) {
         const updatedTour = await updateAdminTour(tourId, payload);
-        setTourDetail(updatedTour);
-        setFormData(createFormStateFromTour(updatedTour));
-        setSuccessMessage('Đã lưu cập nhật cho tour này.');
+        navigate('/admin/tours', {
+          state: { successMessage: `Đã lưu cập nhật tour "${updatedTour.title}".` },
+        });
       } else {
         const createdTour = await createAdminTour(payload);
-        navigate(`/admin/tours/${createdTour.id}/edit`, {
-          replace: true,
-          state: { successMessage: 'Đã tạo tour mới thành công. Bạn có thể tiếp tục chỉnh sửa.' },
+        navigate('/admin/tours', {
+          state: { successMessage: `Đã tạo tour mới "${createdTour.title}".` },
         });
       }
     } catch (error) {
@@ -420,7 +423,7 @@ function AdminTourFormPage() {
     }
 
     try {
-      const updatedTour = await toggleAdminTourDeleteFlag(tourDetail.id);
+      const updatedTour = await toggleAdminTourDeleteFlag(tourDetail.id, tourDetail);
       setTourDetail(updatedTour);
       setFormData(createFormStateFromTour(updatedTour));
       setSuccessMessage(updatedTour.deleteFlg ? 'Tour đã được đánh dấu xóa mềm.' : 'Tour đã được khôi phục.');

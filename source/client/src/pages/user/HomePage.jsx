@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SectionHeading from '../../components/SectionHeading.jsx';
 import TourCard from '../../components/TourCard.jsx';
-import { getFeaturedTours, getTestimonials } from '../../services/user/tourService.js';
+import { getFeaturedReviews, getFeaturedTours } from '../../services/user/tourService.js';
 import { formatCurrency } from '../../utils/formatters.js';
 
 const fallbackSlides = [
@@ -154,7 +154,7 @@ const testimonialAccents = [
  */
 function HomePage() {
   const [featuredTours, setFeaturedTours] = useState([]);
-  const [testimonials, setTestimonials] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [previousSlideIndex, setPreviousSlideIndex] = useState(null);
   const [activeTestimonialIndex, setActiveTestimonialIndex] = useState(4);
@@ -166,12 +166,12 @@ function HomePage() {
      */
     async function loadPage() {
       try {
-        const [tourData, testimonialData] = await Promise.all([getFeaturedTours(), getTestimonials()]);
+        const [tourData, reviewData] = await Promise.all([getFeaturedTours(), getFeaturedReviews()]);
         setFeaturedTours(tourData);
-        setTestimonials(testimonialData);
+        setReviews(reviewData);
       } catch (error) {
         setFeaturedTours([]);
-        setTestimonials([]);
+        setReviews([]);
       }
     }
 
@@ -216,7 +216,7 @@ function HomePage() {
   }, [heroSlides.length]);
 
   const activeSlide = heroSlides[activeSlideIndex] ?? heroSlides[0];
-  const reviewSource = testimonials.length ? testimonials : fallbackTestimonials;
+  const reviewSource = reviews.length ? reviews : fallbackTestimonials;
   const testimonialSlides = useMemo(() => {
     const sourceTestimonials =
       reviewSource.length >= 4

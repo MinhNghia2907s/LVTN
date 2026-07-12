@@ -8,10 +8,10 @@ export function getFeaturedTours() {
 }
 
 /**
- * Lấy testimonial cho landing page.
+ * Lấy reviews nổi bật cho landing page.
  */
-export function getTestimonials() {
-  return apiRequest('/tours/testimonials');
+export function getFeaturedReviews() {
+  return apiRequest('/tours/reviews/featured');
 }
 
 /**

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import SectionHeading from '../../components/SectionHeading.jsx';
 import { ADMIN_PERMISSION_KEYS, getStoredAdminUser, hasAdminPermission } from '../../services/admin/adminAuthService.js';
 import { getAdminMeta } from '../../services/admin/adminMetaService.js';
 import {
   downloadTourImportTemplate,
   getAdminTours,
+  hideAdminTour,
   importAdminToursFromExcel,
+  showAdminTour,
   toggleAdminTourDeleteFlag,
-  updateAdminTourStatus,
 } from '../../services/admin/adminTourService.js';
 import { formatCurrency } from '../../utils/formatters.js';
 import { getAdminTourBadgeClass, getAdminTourStatusLabel } from '../../utils/adminFormatters.js';
@@ -45,7 +46,7 @@ function filterTours(tourList, searchKeyword, statusFilter, categoryFilter, regi
       !normalizedKeyword ||
       tour.title.toLowerCase().includes(normalizedKeyword) ||
       tour.location.toLowerCase().includes(normalizedKeyword) ||
-      tour.region.toLowerCase().includes(normalizedKeyword) ||
+      String(tour.region || '').toLowerCase().includes(normalizedKeyword) ||
       String(tour.id).includes(normalizedKeyword);
     const matchesStatus = statusFilter === 'all' || tour.status === statusFilter;
     const matchesCategory = categoryFilter === 'all' || tour.category === categoryFilter;
@@ -83,7 +84,10 @@ function buildTourListSummary(filteredTours) {
  */
 function AdminTourListPage() {
   const currentAdmin = getStoredAdminUser();
+  const location = useLocation();
+  const navigate = useNavigate();
   const canCreateTours = hasAdminPermission(ADMIN_PERMISSION_KEYS.TOURS_CREATE, currentAdmin);
+  const canUpdateTours = hasAdminPermission(ADMIN_PERMISSION_KEYS.TOURS_UPDATE, currentAdmin);
   const canDeleteTours = hasAdminPermission(ADMIN_PERMISSION_KEYS.TOURS_DELETE, currentAdmin);
   const [tourList, setTourList] = useState([]);
   const [adminMeta, setAdminMeta] = useState(EMPTY_ADMIN_META);
@@ -92,7 +96,7 @@ function AdminTourListPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [regionFilter, setRegionFilter] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState(location.state?.successMessage ?? '');
   const [importErrorMessage, setImportErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -103,6 +107,25 @@ function AdminTourListPage() {
   useEffect(() => {
     loadTours();
   }, []);
+
+  useEffect(() => {
+    if (location.state?.successMessage) {
+      setSuccessMessage(location.state.successMessage);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
+
+  useEffect(() => {
+    if (!successMessage) {
+      return undefined;
+    }
+
+    const toastTimer = window.setTimeout(() => {
+      setSuccessMessage('');
+    }, 3000);
+
+    return () => window.clearTimeout(toastTimer);
+  }, [successMessage]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('modal-scroll-locked', isImportModalOpen);
@@ -129,7 +152,6 @@ function AdminTourListPage() {
         tourStatusOptions: meta.tourStatusOptions ?? [],
       });
       setErrorMessage('');
-      setSuccessMessage('');
     } catch (error) {
       setErrorMessage(error.message);
     } finally {
@@ -144,10 +166,17 @@ function AdminTourListPage() {
     const quickAction = getQuickStatusAction(tour.status);
 
     try {
-      const updatedTour = await updateAdminTourStatus(tour.id, quickAction.nextStatus);
+      const updatedTour =
+        quickAction.nextStatus === 'archived'
+          ? await hideAdminTour(tour.id)
+          : await showAdminTour(tour.id);
       setTourList((currentTours) => currentTours.map((item) => (item.id === tour.id ? updatedTour : item)));
       setErrorMessage('');
-      setSuccessMessage('');
+      setSuccessMessage(
+        quickAction.nextStatus === 'archived'
+          ? `Đã tạm ẩn tour "${updatedTour.title}".`
+          : `Đã mở bán tour "${updatedTour.title}".`,
+      );
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -166,10 +195,14 @@ function AdminTourListPage() {
     }
 
     try {
-      const updatedTour = await toggleAdminTourDeleteFlag(tour.id);
+      const updatedTour = await toggleAdminTourDeleteFlag(tour.id, tour);
       setTourList((currentTours) => currentTours.map((item) => (item.id === tour.id ? updatedTour : item)));
       setErrorMessage('');
-      setSuccessMessage('');
+      setSuccessMessage(
+        updatedTour.deleteFlg
+          ? `Đã xóa mềm tour "${updatedTour.title}".`
+          : `Đã khôi phục tour "${updatedTour.title}".`,
+      );
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -355,7 +388,11 @@ function AdminTourListPage() {
       </section>
 
       {errorMessage ? <p className="error-message">{errorMessage}</p> : null}
-      {successMessage ? <p className="success-message">{successMessage}</p> : null}
+      {successMessage ? (
+        <p className="success-message admin-toast" role="status">
+          {successMessage}
+        </p>
+      ) : null}
 
       {isImportModalOpen ? (
         <div className="admin-modal-overlay" role="presentation">
@@ -497,16 +534,18 @@ function AdminTourListPage() {
                           <Link className="button button-secondary" to={`/admin/tours/${tour.id}/edit`}>
                             Chỉnh sửa
                           </Link>
-                          <button className="button button-ghost" type="button" onClick={() => handleQuickStatusChange(tour)}>
-                            {quickAction.label}
-                          </button>
+                          {canUpdateTours && !tour.deleteFlg ? (
+                            <button className="button button-ghost" type="button" onClick={() => handleQuickStatusChange(tour)}>
+                              {quickAction.label}
+                            </button>
+                          ) : null}
                           {canDeleteTours ? (
                             <button
                               className={tour.deleteFlg ? 'button button-success' : 'button button-danger'}
                               type="button"
                               onClick={() => handleToggleDelete(tour)}
                             >
-                              {tour.deleteFlg ? 'Khôi phục' : 'Xóa'}
+                              {tour.deleteFlg ? 'Khôi phục' : 'Xóa mềm'}
                             </button>
                           ) : null}
                         </div>
