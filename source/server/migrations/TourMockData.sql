@@ -1,5 +1,5 @@
 -- Mock data for tour_db
--- Run after Tourdb.sql. Tours are grouped by Miền Bắc, Miền Trung, Miền Nam.
+-- Run after 001_Tourdb.sql. Tours are grouped by Miền Bắc, Miền Trung, Miền Nam.
 
 USE `tour_db`;
 
