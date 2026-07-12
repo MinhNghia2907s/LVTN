@@ -510,9 +510,6 @@ export async function findAdminTourById(tourId, connection = null) {
  * Tạo bản ghi tour mới trước khi thêm itinerary và departures.
  */
 export async function createAdminTourRecord(payload, connection = null) {
-  console.log("========== CREATE TOUR ==========");
-  console.log(payload);
-
   const sql = `
   INSERT INTO tours (
     slug,
@@ -552,11 +549,6 @@ export async function createAdminTourRecord(payload, connection = null) {
     payload.deleteFlg ? 1 : 0,
   ];
 
-  console.log("========== SQL PARAMS ==========");
-  params.forEach((value, index) => {
-    console.log(index, value);
-  });
-
   const result = await execute(sql, params, connection);
 
   return Number(result.insertId);
@@ -566,9 +558,6 @@ export async function createAdminTourRecord(payload, connection = null) {
  * Cập nhật các trường cơ bản của tour.
  */
 export async function updateAdminTourRecord(tourId, payload, connection = null) {
-  console.log("========== UPDATE TOUR ==========");
-  console.log(payload);
-
   await execute(
     `
       UPDATE tours

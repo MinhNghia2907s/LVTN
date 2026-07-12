@@ -27,10 +27,6 @@ function AdminPromotionFormPage() {
   const loadTours = async () => {
     try {
       const tours = await adminTourService.getTours();
-
-      console.log("Tours:", tours);
-      console.log(tours[0]);
-
       setTourOptions(tours);
     } catch (error) {
       console.error(error);

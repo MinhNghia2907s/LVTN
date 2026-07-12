@@ -10,6 +10,7 @@ function buildTourMutationPayload(tour, overrides = {}) {
   return {
     title: overrides.title ?? tour.title,
     location: overrides.location ?? tour.location,
+    region: overrides.region ?? tour.region,
     departurePoint: overrides.departurePoint ?? tour.departurePoint,
     category: overrides.category ?? tour.category,
     durationDays: Number(overrides.durationDays ?? tour.durationDays ?? 0),

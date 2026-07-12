@@ -1,29 +1,19 @@
 import { chat } from "../services/chatService.js";
+import { ApiError } from "../utils/apiError.js";
+import { sendSuccess } from "../utils/apiResponse.js";
 
-export async function chatWithAI(req, res) {
+export async function chatWithAI(req, res, next) {
   try {
-    console.log("Body:", req.body);
-
     const { message } = req.body;
+
+    if (!message || typeof message !== "string" || !message.trim()) {
+      throw new ApiError(400, "Message is required.");
+    }
 
     const reply = await chat(message);
 
-    console.log("Reply:", reply);
-
-    return res.json({
-      success: true,
-      data: {
-        reply,
-      },
-    });
-  } catch (err) {
-    console.error("===== CHAT ERROR =====");
-    console.error(err);
-
-    return res.status(500).json({
-      success: false,
-      message: err.message,
-      stack: err.stack,
-    });
+    return sendSuccess(res, { reply }, "Chat response generated.");
+  } catch (error) {
+    return next(error);
   }
 }

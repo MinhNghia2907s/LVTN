@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import SectionHeading from '../../components/SectionHeading.jsx';
 import TourCard from '../../components/TourCard.jsx';
 import { getAllTours } from '../../services/user/tourService.js';
+import { TOUR_REGION_FILTER_OPTIONS, getTourRegionLabel } from '../../utils/tourRegions.js';
 
 function getItemsPerPage(width) {
   if (width >= 1180) {
@@ -62,14 +63,29 @@ function TourListPage() {
 
   // Sinh danh sách category động từ dữ liệu tour để bộ lọc không phải hard-code.
   const categories = useMemo(() => ['all', ...new Set(tours.map((tour) => tour.category))], [tours]);
-   const regions = useMemo(() => ['all', ...new Set(tours.map(t => t.region))], [tours]
-  );
+
+  const regionStats = useMemo(() => {
+    return TOUR_REGION_FILTER_OPTIONS.reduce((summary, option) => {
+      summary[option.value] =
+        option.value === 'all'
+          ? tours.length
+          : tours.filter((tour) => tour.region === option.value).length;
+
+      return summary;
+    }, {});
+  }, [tours]);
+
   // Kết hợp cả từ khóa và category để danh sách hiển thị phản ánh đúng bộ lọc người dùng chọn.
   const filteredTours = useMemo(() => {
+    const normalizedKeyword = keyword.trim().toLowerCase();
+
     return tours.filter((tour) => {
       const matchesKeyword =
-        tour.title.toLowerCase().includes(keyword.toLowerCase()) ||
-        tour.location.toLowerCase().includes(keyword.toLowerCase());
+        !normalizedKeyword ||
+        tour.title.toLowerCase().includes(normalizedKeyword) ||
+        tour.location.toLowerCase().includes(normalizedKeyword) ||
+        tour.category.toLowerCase().includes(normalizedKeyword) ||
+        tour.region.toLowerCase().includes(normalizedKeyword);
       const matchesCategory = category === 'all' || tour.category === category;
       const matchesRegion = region === 'all' || tour.region === region;
 
@@ -109,6 +125,29 @@ function TourListPage() {
       {errorMessage ? <p className="error-message">{errorMessage}</p> : null}
 
       <section className="filters-panel">
+        <div className="region-segment-panel">
+          <div>
+            <span className="section-eyebrow">Vùng miền</span>
+            <h2>Chia tour theo miền Bắc, Trung, Nam</h2>
+          </div>
+
+          <div className="region-segment-group" role="tablist" aria-label="Lọc tour theo vùng miền">
+            {TOUR_REGION_FILTER_OPTIONS.map((option) => (
+              <button
+                aria-selected={region === option.value}
+                className={region === option.value ? 'region-segment active' : 'region-segment'}
+                key={option.value}
+                role="tab"
+                type="button"
+                onClick={() => setRegion(option.value)}
+              >
+                <span>{option.label}</span>
+                <strong>{regionStats[option.value] ?? 0}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <label className="form-field">
           <span>Tìm theo tên tour hoặc địa điểm</span>
           <input
@@ -129,27 +168,14 @@ function TourListPage() {
             ))}
           </select>
         </label>
-        <label className="form-field">
-          <span>Vùng miền</span>
-
-          <select
-            value={region}
-            onChange={(e) => setRegion(e.target.value)}
-          >
-            {regions.map(item => (
-              <option key={item} value={item}>
-                {item === 'all' ? 'Tất cả' : item}
-              </option>
-            ))}
-          </select>
-        </label>
       </section>
 
       {filteredTours.length ? (
         <>
           <section className="section-heading-row tour-list-toolbar">
             <p className="helper-text">
-              Hiển thị {startItem}-{endItem} trên tổng số {filteredTours.length} tour phù hợp.
+              Hiển thị {startItem}-{endItem} trên tổng số {filteredTours.length} tour phù hợp
+              {region === 'all' ? '' : ` thuộc ${getTourRegionLabel(region).toLowerCase()}`}.
             </p>
             <p className="helper-text">
               Trang {currentPage}/{totalPages}
@@ -200,7 +226,7 @@ function TourListPage() {
       ) : (
         <section className="empty-panel">
           <h2>Chưa tìm thấy tour phù hợp</h2>
-          <p className="helper-text">Hãy thử đổi từ khóa tìm kiếm hoặc chọn lại nhóm trải nghiệm để xem thêm gợi ý khác.</p>
+          <p className="helper-text">Hãy thử đổi từ khóa tìm kiếm, nhóm trải nghiệm hoặc vùng miền để xem thêm gợi ý khác.</p>
         </section>
       )}
     </div>

@@ -96,9 +96,9 @@ Nếu không có dữ liệu hãy trả lời:
 
 Khách hỏi:
 
-${message}
+${message.trim()}
 `;
 
-    return await askGemini(prompt);
+    return askGemini(prompt);
 
 }

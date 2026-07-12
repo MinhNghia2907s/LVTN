@@ -1,23 +1,29 @@
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
+import { ApiError } from "../utils/apiError.js";
 
-const ai = new GoogleGenAI({
-  apiKey: env.geminiApiKey,
-});
+let aiClient = null;
+
+function getAiClient() {
+  if (!env.geminiApiKey) {
+    throw new ApiError(503, "GEMINI_API_KEY is not configured.");
+  }
+
+  if (!aiClient) {
+    aiClient = new GoogleGenAI({
+      apiKey: env.geminiApiKey,
+    });
+  }
+
+  return aiClient;
+}
 
 export async function askGemini(prompt) {
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-    });
+  const ai = getAiClient();
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: prompt,
+  });
 
-    console.log("Gemini response:", response.text);
-
-    return response.text;
-  } catch (err) {
-    console.error("===== GEMINI ERROR =====");
-    console.error(err);
-    throw err;
-  }
+  return response.text;
 }

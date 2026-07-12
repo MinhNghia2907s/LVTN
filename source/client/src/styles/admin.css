@@ -1015,7 +1015,7 @@
 }
 
 .admin-filter-grid-wide {
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
 }
 
 .admin-form-grid {

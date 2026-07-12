@@ -4,49 +4,32 @@ import { findUserById } from '../models/userModel.js';
 import { ApiError } from '../utils/apiError.js';
 
 export async function authenticate(req, res, next) {
-  console.log('================ AUTH =================');
-  console.log('URL:', req.originalUrl);
-  console.log('Authorization:', req.headers.authorization);
-
   const authorization = req.headers.authorization || '';
   const [scheme, token] = authorization.split(' ');
 
-  console.log('Scheme:', scheme);
-  console.log('Token:', token);
-
   if (scheme !== 'Bearer' || !token) {
-    console.log('>>> KHÔNG CÓ TOKEN');
-    return next(new ApiError(401, 'Bạn cần đăng nhập để sử dụng tính năng này.'));
+    return next(new ApiError(401, 'Ban can dang nhap de su dung tinh nang nay.'));
   }
 
   try {
     const payload = jwt.verify(token, env.jwtSecret);
-    console.log('JWT Payload:', payload);
-
     const user = await findUserById(payload.userId);
-    console.log('User:', user);
 
     if (!user) {
-      console.log('>>> KHÔNG TÌM THẤY USER');
-      return next(new ApiError(401, 'Tài khoản không tồn tại hoặc đã hết hiệu lực.'));
+      return next(new ApiError(401, 'Tai khoan khong ton tai hoac da het hieu luc.'));
     }
 
     if (user.status === 'blocked') {
-      console.log('>>> USER BLOCKED');
-      return next(new ApiError(403, 'Tài khoản đã bị khóa.'));
+      return next(new ApiError(403, 'Tai khoan da bi khoa.'));
     }
 
     if (user.status !== 'active') {
-      console.log('>>> USER KHÔNG ACTIVE:', user.status);
-      return next(new ApiError(403, 'Tài khoản hiện không ở trạng thái hoạt động.'));
+      return next(new ApiError(403, 'Tai khoan hien khong o trang thai hoat dong.'));
     }
 
-    console.log('>>> AUTH SUCCESS');
-
     req.user = user;
-    next();
+    return next();
   } catch (error) {
-    console.log('JWT ERROR:', error);
-    return next(new ApiError(401, 'Token không hợp lệ hoặc đã hết hạn.'));
+    return next(new ApiError(401, 'Token khong hop le hoac da het han.'));
   }
 }

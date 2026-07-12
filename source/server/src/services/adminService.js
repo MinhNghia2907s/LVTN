@@ -24,6 +24,7 @@ import { findUserByEmail, findUserByPhone } from '../models/userModel.js';
 import { releaseDepartureSlots } from '../models/tourModel.js';
 import * as PromotionModel from '../models/promotionModel.js';
 import { ApiError } from '../utils/apiError.js';
+import { TOUR_REGIONS, TOUR_REGION_LABELS, normalizeTourRegion } from '../utils/tourRegions.js';
 
 /**
  * Nhóm hằng số dùng cho admin:
@@ -410,12 +411,12 @@ function parseTourImportWorkbook(fileBuffer) {
       TOUR_IMPORT_SHEET_NAME,
     );
     const category = requireImportValue(getExcelValue(row, TOUR_IMPORT_COLUMNS.category), 'Nhóm tour', rowNumber, TOUR_IMPORT_SHEET_NAME);
-    const region = requireImportValue(
+    const region = normalizeTourRegion(requireImportValue(
       getExcelValue(row, TOUR_IMPORT_COLUMNS.region),
       'Vùng miền',
       rowNumber,
       TOUR_IMPORT_SHEET_NAME,
-    );
+    ));
     const description = requireImportValue(
       getExcelValue(row, TOUR_IMPORT_COLUMNS.description),
       'Mô tả',
@@ -498,7 +499,7 @@ function parseTourImportWorkbook(fileBuffer) {
 function normalizeTourPayload(payload, currentTourId = null) {
   const title = String(payload?.title || '').trim();
   const location = String(payload?.location || '').trim();
-  const region = String(payload?.region || '').trim();
+  const region = normalizeTourRegion(payload?.region);
   const departurePoint = String(payload?.departurePoint || '').trim();
   const category = String(payload?.category || '').trim();
   const description = String(payload?.description || '').trim();
@@ -506,15 +507,19 @@ function normalizeTourPayload(payload, currentTourId = null) {
   const price = Math.max(Number(payload?.price), 0);
   const status = String(payload?.status || 'draft').trim();
 
-  if (!title || !location || !departurePoint || !category || !region || !description) {
+  if (!title || !location || !departurePoint || !category || !description) {
     throw new ApiError(
       400,
-      'Vui lòng cung cấp đủ tên tour, vùng miền, địa điểm, điểm khởi hành, nhóm tour và mô tả.',
+      'Vui lòng cung cấp đủ tên tour, địa điểm, điểm khởi hành, nhóm tour và mô tả.',
     );
   }
 
   if (!Number.isInteger(durationDays) || durationDays < 1) {
     throw new ApiError(400, 'Số ngày tour cần là số nguyên lớn hơn 0.');
+  }
+
+  if (!region) {
+    throw new ApiError(400, 'Vùng miền tour chỉ hỗ trợ Miền Bắc, Miền Trung hoặc Miền Nam.');
   }
 
   if (!TOUR_STATUSES.includes(status)) {
@@ -595,11 +600,13 @@ export async function getAdminMeta() {
     categoryOptions,
     departureStatusOptions: buildOptionList(DEPARTURE_STATUSES, DEPARTURE_STATUS_LABELS),
     editableBookingStatusOptions: buildOptionList(BOOKING_STATUSES, BOOKING_STATUS_LABELS),
+    editableRegionOptions: buildOptionList(TOUR_REGIONS, TOUR_REGION_LABELS),
     editableTourStatusOptions: buildOptionList(TOUR_STATUSES, TOUR_STATUS_LABELS),
     editableUserRoleOptions: buildOptionList(USER_ROLES, ROLE_LABELS),
     editableUserStatusOptions: buildOptionList(USER_STATUSES, USER_STATUS_LABELS),
     paymentMethodOptions: buildOptionList(PAYMENT_METHODS, PAYMENT_METHOD_LABELS, 'Tất cả phương thức'),
     paymentStatusOptions: buildOptionList(PAYMENT_STATUSES, PAYMENT_STATUS_LABELS, 'Tất cả trạng thái thanh toán'),
+    regionOptions: buildOptionList(TOUR_REGIONS, TOUR_REGION_LABELS, 'Tất cả vùng miền'),
     tourStatusOptions: buildOptionList(TOUR_STATUSES, TOUR_STATUS_LABELS, 'Tất cả trạng thái tour'),
     userRoleOptions: buildOptionList(USER_ROLES, ROLE_LABELS, 'Tất cả vai trò'),
     userStatusOptions: buildOptionList(USER_STATUSES, USER_STATUS_LABELS, 'Tất cả trạng thái'),
@@ -807,7 +814,7 @@ export function createTourImportTemplateBuffer() {
     [
       'TOUR001',
       'Khám phá Đà Lạt 3 ngày',
-      'Tây Nguyên',
+      'Miền Trung',
       'Đà Lạt',
       'TP. Hồ Chí Minh',
       'Nghỉ dưỡng',

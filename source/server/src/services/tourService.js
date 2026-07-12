@@ -5,12 +5,29 @@ import {
   findTourById,
 } from '../models/tourModel.js';
 import { ApiError } from '../utils/apiError.js';
+import { normalizeTourRegion } from '../utils/tourRegions.js';
+
+function normalizeTourFilters(filters = {}) {
+  const normalizedFilters = { ...filters };
+
+  if (filters.region && filters.region !== 'all') {
+    const normalizedRegion = normalizeTourRegion(filters.region);
+
+    if (!normalizedRegion) {
+      throw new ApiError(400, 'Vùng miền tour không hợp lệ.');
+    }
+
+    normalizedFilters.region = normalizedRegion;
+  }
+
+  return normalizedFilters;
+}
 
 /**
  * Service tour chỉ đóng vai trò điều phối, để bộ lọc SQL nằm ở model.
  */
 export async function getTours(filters) {
-  return findAllTours(filters);
+  return findAllTours(normalizeTourFilters(filters));
 }
 
 /**

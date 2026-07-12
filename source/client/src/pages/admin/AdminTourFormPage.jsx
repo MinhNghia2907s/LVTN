@@ -17,6 +17,7 @@ const DEFAULT_DEPARTURE_SEATS = 20;
 const EMPTY_ADMIN_META = {
   departureStatusOptions: [],
   editableTourStatusOptions: [],
+  editableRegionOptions: [],
 };
 
 /**
@@ -248,6 +249,7 @@ function AdminTourFormPage() {
         setAdminMeta({
           departureStatusOptions: meta.departureStatusOptions ?? [],
           editableTourStatusOptions: meta.editableTourStatusOptions ?? [],
+          editableRegionOptions: meta.editableRegionOptions ?? [],
         });
       } catch (error) {
         setErrorMessage(error.message);
@@ -521,10 +523,7 @@ function AdminTourFormPage() {
                 onChange={handleBaseChange}
                 options={[
                   { value: '', label: '-- Chọn vùng miền --' },
-                  { value: 'Miền Bắc', label: 'Miền Bắc' },
-                  { value: 'Miền Trung', label: 'Miền Trung' },
-                  { value: 'Miền Nam', label: 'Miền Nam' },
-                  { value: 'Tây Nguyên', label: 'Tây Nguyên' },
+                  ...adminMeta.editableRegionOptions,
                 ]}
               />
               <FormField label="Giá tour" name="price" onChange={handleBaseChange} type="number" value={formData.price} />

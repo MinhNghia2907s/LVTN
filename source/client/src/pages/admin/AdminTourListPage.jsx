@@ -15,6 +15,7 @@ import { getAdminTourBadgeClass, getAdminTourStatusLabel } from '../../utils/adm
 
 const EMPTY_ADMIN_META = {
   categoryOptions: [],
+  regionOptions: [],
   tourStatusOptions: [],
 };
 
@@ -36,7 +37,7 @@ function getQuickStatusAction(status) {
 /**
  * Lọc tour theo từ khóa, trạng thái và category đang chọn trên UI.
  */
-function filterTours(tourList, searchKeyword, statusFilter, categoryFilter) {
+function filterTours(tourList, searchKeyword, statusFilter, categoryFilter, regionFilter) {
   const normalizedKeyword = searchKeyword.trim().toLowerCase();
 
   return tourList.filter((tour) => {
@@ -44,11 +45,13 @@ function filterTours(tourList, searchKeyword, statusFilter, categoryFilter) {
       !normalizedKeyword ||
       tour.title.toLowerCase().includes(normalizedKeyword) ||
       tour.location.toLowerCase().includes(normalizedKeyword) ||
+      tour.region.toLowerCase().includes(normalizedKeyword) ||
       String(tour.id).includes(normalizedKeyword);
     const matchesStatus = statusFilter === 'all' || tour.status === statusFilter;
     const matchesCategory = categoryFilter === 'all' || tour.category === categoryFilter;
+    const matchesRegion = regionFilter === 'all' || tour.region === regionFilter;
 
-    return matchesKeyword && matchesStatus && matchesCategory;
+    return matchesKeyword && matchesStatus && matchesCategory && matchesRegion;
   });
 }
 
@@ -87,6 +90,7 @@ function AdminTourListPage() {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [regionFilter, setRegionFilter] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [importErrorMessage, setImportErrorMessage] = useState('');
@@ -117,10 +121,11 @@ function AdminTourListPage() {
     setIsLoading(true);
 
     try {
-      const [tours, meta] = await Promise.all([getAdminTours(), getAdminMeta()]);
+      const [tours, meta] = await Promise.all([getAdminTours(), getAdminMeta(true)]);
       setTourList(tours);
       setAdminMeta({
         categoryOptions: meta.categoryOptions ?? [],
+        regionOptions: meta.regionOptions ?? [],
         tourStatusOptions: meta.tourStatusOptions ?? [],
       });
       setErrorMessage('');
@@ -235,8 +240,8 @@ function AdminTourListPage() {
   }
 
   const filteredTours = useMemo(() => {
-    return filterTours(tourList, searchKeyword, statusFilter, categoryFilter);
-  }, [categoryFilter, searchKeyword, statusFilter, tourList]);
+    return filterTours(tourList, searchKeyword, statusFilter, categoryFilter, regionFilter);
+  }, [categoryFilter, regionFilter, searchKeyword, statusFilter, tourList]);
 
   const { archivedTours, averagePrice, draftTours, limitedTours, publishedTours } = useMemo(
     () => buildTourListSummary(filteredTours),
@@ -329,6 +334,17 @@ function AdminTourListPage() {
             <span>Nhóm tour</span>
             <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
               {adminMeta.categoryOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="form-field">
+            <span>Vùng miền</span>
+            <select value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)}>
+              {adminMeta.regionOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
