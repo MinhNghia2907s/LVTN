@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import FormField from '../../components/FormField.jsx';
+import ToastMessage from '../../components/ToastMessage.jsx';
 import { ADMIN_PERMISSION_KEYS, getStoredAdminUser, hasAdminPermission } from '../../services/admin/adminAuthService.js';
 import { getAdminMeta } from '../../services/admin/adminMetaService.js';
 import { getAdminPaymentDetail, refundAdminPayment, updateAdminPayment } from '../../services/admin/adminPaymentService.js';
@@ -24,6 +25,31 @@ function createFormState(payment) {
   };
 }
 
+function getBillEmailToast(billEmail) {
+  if (!billEmail || billEmail.reason === 'payment_not_paid') {
+    return null;
+  }
+
+  if (billEmail.sent || billEmail.reason === 'already_sent_or_not_paid') {
+    return {
+      message: 'Bill thanh toán đã được gửi qua email.',
+      tone: 'success',
+    };
+  }
+
+  if (billEmail.reason === 'missing_mail_config') {
+    return {
+      message: 'Đã cập nhật payment, nhưng hệ thống chưa cấu hình SMTP để gửi mail.',
+      tone: 'warning',
+    };
+  }
+
+  return {
+    message: 'Đã cập nhật payment, nhưng gửi mail bill chưa thành công.',
+    tone: 'warning',
+  };
+}
+
 /**
  * Trang chi tiết payment để admin đổi trạng thái hoặc hoàn tiền.
  */
@@ -38,6 +64,7 @@ function AdminPaymentDetailPage() {
   const [formData, setFormData] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [toast, setToast] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -84,8 +111,13 @@ function AdminPaymentDetailPage() {
       setPaymentDetail(updatedPayment);
       setFormData(createFormState(updatedPayment));
       setSuccessMessage('Đã lưu cập nhật cho payment này.');
+      setToast(getBillEmailToast(updatedPayment.billEmail));
     } catch (error) {
       setErrorMessage(error.message);
+      setToast({
+        message: error.message,
+        tone: 'error',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -162,6 +194,8 @@ function AdminPaymentDetailPage() {
 
   return (
     <div className="page-stack">
+      <ToastMessage message={toast?.message} tone={toast?.tone} onClose={() => setToast(null)} />
+
       <section className="content-card">
         <div className="section-heading-row">
           <div>

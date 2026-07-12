@@ -18,6 +18,7 @@ import {
   removeAdminBooking,
   removeAdminTour,
   removeAdminUser,
+  resendAdminBookingBill,
   restoreAdminTour,
   showAdminTour,
   updateAdminBookingStatus,
@@ -79,6 +80,11 @@ adminRouter.delete('/tours/:tourId', authorizeAdminPermission('admin.tours.delet
 // Booking
 adminRouter.get('/bookings', authorizeAdminPermission('admin.bookings.read'), listAdminBookings);
 adminRouter.get('/bookings/:bookingCode', authorizeAdminPermission('admin.bookings.read'), getAdminBooking);
+adminRouter.post(
+  '/bookings/:bookingCode/resend-bill',
+  authorizeAdminPermission('admin.payments.update_status'),
+  resendAdminBookingBill,
+);
 adminRouter.put(
   '/bookings/:bookingCode/status',
   authorizeAdminPermission('admin.bookings.update_status'),

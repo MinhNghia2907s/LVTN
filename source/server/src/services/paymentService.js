@@ -9,6 +9,7 @@ import {
 } from '../models/paymentModel.js';
 import { findTourById } from '../models/tourModel.js';
 import { ApiError } from '../utils/apiError.js';
+import { sendBillEmailForPaidPayment } from './billEmailService.js';
 import { createPayosPaymentLink, getPayosPaymentLink, verifyPayosWebhook } from './payosClient.js';
 
 const PAYOS_METHOD = 'payos';
@@ -72,7 +73,11 @@ function mapPayosStatusToPaymentStatus(providerStatus) {
     return 'paid';
   }
 
-  if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(providerStatus)) {
+  if (providerStatus === 'CANCELLED') {
+    return 'cancelled';
+  }
+
+  if (['EXPIRED', 'FAILED'].includes(providerStatus)) {
     return 'failed';
   }
 
@@ -99,6 +104,18 @@ function stripPaymentInternals(payment) {
 
   const { _bookingDbId, _paymentDbId, _userDbId, ...publicPayment } = payment;
   return publicPayment;
+}
+
+function createBillEmailResponse(emailResult) {
+  if (!emailResult) {
+    return null;
+  }
+
+  return {
+    reason: emailResult.reason || null,
+    sent: Boolean(emailResult.sent),
+    skipped: Boolean(emailResult.skipped),
+  };
 }
 
 /**
@@ -193,7 +210,6 @@ export async function payForBooking(userId, payload) {
       booking._bookingDbId,
       {
         paymentMethod: PAYOS_METHOD,
-        paymentStatus: 'waiting',
         timeline,
       },
       connection,
@@ -300,7 +316,6 @@ async function applyPayosStatus(payment, providerStatus, amount, connection) {
     booking._bookingDbId,
     {
       paymentMethod: PAYOS_METHOD,
-      paymentStatus: paymentStatus === 'paid' ? 'paid' : 'waiting',
       status: paymentStatus === 'paid' ? 'confirmed' : booking.status,
       timeline,
     },
@@ -319,7 +334,7 @@ async function applyPayosStatus(payment, providerStatus, amount, connection) {
 export async function handlePayosWebhook(payload) {
   const webhookData = await verifyPayosWebhook(payload);
 
-  return withTransaction(async (connection) => {
+  const result = await withTransaction(async (connection) => {
     const payment = await findPaymentByProviderOrderCode(webhookData.orderCode, connection, {
       includeInternal: true,
     });
@@ -328,13 +343,29 @@ export async function handlePayosWebhook(payload) {
       throw new ApiError(404, 'Không tìm thấy payment PayOS cần cập nhật.');
     }
 
-    return applyPayosStatus(
+    const appliedResult = await applyPayosStatus(
       payment,
       getPayosProviderStatus(webhookData.code === '00' ? 'PAID' : 'FAILED'),
       webhookData.amount,
       connection,
     );
+
+    return {
+      ...appliedResult,
+      billEmailPayment: {
+        _paymentDbId: payment._paymentDbId,
+        status: appliedResult.payment?.status,
+      },
+    };
   });
+
+  const billEmailResult = await sendBillEmailForPaidPayment(result.billEmailPayment);
+
+  const { billEmailPayment, ...publicResult } = result;
+  return {
+    ...publicResult,
+    billEmail: createBillEmailResponse(billEmailResult),
+  };
 }
 
 /**
@@ -357,7 +388,7 @@ export async function syncPayosPaymentStatus(userId, bookingId) {
 
   const payosPayment = await getPayosPaymentLink(payment.providerOrderCode);
 
-  await withTransaction(async (connection) => {
+  const syncResult = await withTransaction(async (connection) => {
     const currentPayment = await findPaymentByProviderOrderCode(payment.providerOrderCode, connection, {
       includeInternal: true,
     });
@@ -366,13 +397,25 @@ export async function syncPayosPaymentStatus(userId, bookingId) {
       throw new ApiError(404, 'Không tìm thấy payment PayOS cần đồng bộ.');
     }
 
-    await applyPayosStatus(
+    const appliedResult = await applyPayosStatus(
       currentPayment,
       getPayosProviderStatus(payosPayment.status),
       payosPayment.amount,
       connection,
     );
+
+    return {
+      billEmailPayment: {
+        _paymentDbId: currentPayment._paymentDbId,
+        status: appliedResult.payment?.status,
+      },
+    };
   });
 
-  return getPaymentDetail(userId, bookingId);
+  const billEmailResult = await sendBillEmailForPaidPayment(syncResult.billEmailPayment);
+
+  return {
+    ...(await getPaymentDetail(userId, bookingId)),
+    billEmail: createBillEmailResponse(billEmailResult),
+  };
 }

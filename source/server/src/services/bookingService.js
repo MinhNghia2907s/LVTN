@@ -1,5 +1,6 @@
 import {
   createBooking,
+  findBookingByDbId,
   findBookingByIdAndUserId,
   findBookingsByUserId,
   updateBooking,
@@ -10,8 +11,10 @@ import {
   releaseDepartureSlots,
   reserveDepartureSlots,
 } from '../models/tourModel.js';
+import { createPayment, findPaymentByBookingId, updatePayment } from '../models/paymentModel.js';
 import { withTransaction } from '../config/database.js';
 import { ApiError } from '../utils/apiError.js';
+import { sendBillEmailForPaidPayment } from './billEmailService.js';
 import { calculateBookingPrice } from './promotionService.js';
 
 /**
@@ -32,6 +35,18 @@ function createInitialTimeline(travelers) {
       title: 'Chờ thanh toán',
     },
   ];
+}
+
+function getCancelledPaymentStatus(currentPaymentStatus) {
+  if (currentPaymentStatus === 'paid' || currentPaymentStatus === 'refunded') {
+    return 'refunded';
+  }
+
+  return 'cancelled';
+}
+
+function getCancelledProviderStatus(currentPaymentStatus) {
+  return currentPaymentStatus === 'paid' || currentPaymentStatus === 'refunded' ? 'REFUNDED' : 'CANCELLED';
 }
 
 /**
@@ -135,7 +150,7 @@ export async function createUserBooking(user, payload) {
       unitPrice: departure.price,
     });
 
-    return createBooking(
+    const booking = await createBooking(
       {
         customerEmail: (email || user.email).trim().toLowerCase(),
         customerName: (fullName || user.fullName).trim(),
@@ -144,7 +159,6 @@ export async function createUserBooking(user, payload) {
         discountAmount: priceQuote.discountAmount,
         notes: (note || '').trim() || 'Không có ghi chú thêm.',
         paymentMethod: paymentMethod || 'Chưa thanh toán',
-        paymentStatus: 'waiting',
         promotionCode: priceQuote.promotionCode,
         status: 'pending',
         subtotalPrice: priceQuote.subtotalPrice,
@@ -155,7 +169,23 @@ export async function createUserBooking(user, payload) {
         userId: user.id,
       },
       connection,
+      { includeInternal: true },
     );
+
+    await createPayment(
+      {
+        amount: booking.totalPrice,
+        bookingId: booking._bookingDbId,
+        method: paymentMethod || 'pending',
+        provider: null,
+        providerStatus: 'PENDING',
+        status: 'waiting',
+        userId: user.id,
+      },
+      connection,
+    );
+
+    return findBookingByDbId(booking._bookingDbId, {}, connection);
   });
 }
 
@@ -181,10 +211,24 @@ export async function cancelUserBooking(userId, bookingId) {
 
     await releaseDepartureSlots(booking.tourId, booking.departureId, booking.travelers, connection);
 
+    const payment = await findPaymentByBookingId(booking._bookingDbId, connection, {
+      includeInternal: true,
+    });
+
+    if (payment) {
+      await updatePayment(
+        payment._paymentDbId,
+        {
+          providerStatus: getCancelledProviderStatus(payment.status),
+          status: getCancelledPaymentStatus(payment.status),
+        },
+        connection,
+      );
+    }
+
     return updateBooking(
       booking._bookingDbId,
       {
-        paymentStatus: booking.paymentStatus === 'paid' ? 'refunded' : booking.paymentStatus,
         status: 'cancelled',
         timeline: [
           ...booking.timeline,
@@ -198,4 +242,37 @@ export async function cancelUserBooking(userId, bookingId) {
       connection,
     );
   });
+}
+
+/**
+ * Gửi lại bill thanh toán cho chính chủ booking đã paid.
+ */
+export async function resendUserBookingBillEmail(userId, bookingId) {
+  const booking = await findBookingByIdAndUserId(bookingId, userId, { includeInternal: true });
+
+  if (!booking) {
+    throw new ApiError(404, 'Không tìm thấy booking.');
+  }
+
+  if (booking.paymentStatus !== 'paid') {
+    throw new ApiError(400, 'Chỉ booking đã thanh toán mới có thể gửi lại mail.');
+  }
+
+  const payment = await findPaymentByBookingId(booking._bookingDbId, null, { includeInternal: true });
+
+  if (!payment || payment.status !== 'paid') {
+    throw new ApiError(400, 'Không tìm thấy payment đã thanh toán của booking này.');
+  }
+
+  const result = await sendBillEmailForPaidPayment(payment, { force: true });
+
+  if (result.reason === 'missing_mail_config') {
+    throw new ApiError(400, 'Chưa cấu hình Gmail SMTP để gửi bill.');
+  }
+
+  if (!result.sent) {
+    throw new ApiError(502, 'Gửi lại mail thất bại. Vui lòng thử lại sau.');
+  }
+
+  return getUserBookingDetail(userId, bookingId);
 }

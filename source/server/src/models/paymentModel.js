@@ -23,6 +23,7 @@ function mapPaymentRow(row, includeInternal = false) {
     cardLast4: row.card_last4,
     cardName: row.card_name,
     checkoutUrl: row.checkout_url,
+    billEmailSentAt: row.bill_email_sent_at,
     id: row.payment_code,
     method: row.method,
     paidAt: row.paid_at,
@@ -65,7 +66,8 @@ export async function findPaymentByBookingId(bookingId, connection = null, optio
         provider_payment_link_id,
         checkout_url,
         qr_code,
-        provider_status
+        provider_status,
+        bill_email_sent_at
       FROM payments
       WHERE booking_id = ?
       LIMIT 1
@@ -99,9 +101,10 @@ export async function createPayment(payload, connection = null, options = {}) {
         provider_payment_link_id,
         checkout_url,
         qr_code,
-        provider_status
+        provider_status,
+        bill_email_sent_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       paymentCode,
@@ -119,6 +122,7 @@ export async function createPayment(payload, connection = null, options = {}) {
       payload.checkoutUrl ?? null,
       payload.qrCode ?? null,
       payload.providerStatus ?? null,
+      payload.billEmailSentAt ?? null,
     ],
     connection,
   );
@@ -148,7 +152,8 @@ export async function findPaymentByRecordId(paymentDbId, connection = null, opti
         provider_payment_link_id,
         checkout_url,
         qr_code,
-        provider_status
+        provider_status,
+        bill_email_sent_at
       FROM payments
       WHERE id = ?
       LIMIT 1
@@ -227,6 +232,11 @@ export async function updatePayment(paymentDbId, updates, connection = null, opt
     params.push(updates.providerStatus);
   }
 
+  if (updates.billEmailSentAt !== undefined) {
+    assignments.push('bill_email_sent_at = ?');
+    params.push(updates.billEmailSentAt);
+  }
+
   if (!assignments.length) {
     return findPaymentByRecordId(paymentDbId, connection, options);
   }
@@ -263,7 +273,8 @@ export async function findPaymentByProviderOrderCode(providerOrderCode, connecti
         provider_payment_link_id,
         checkout_url,
         qr_code,
-        provider_status
+        provider_status,
+        bill_email_sent_at
       FROM payments
       WHERE provider_order_code = ?
       LIMIT 1
@@ -273,4 +284,112 @@ export async function findPaymentByProviderOrderCode(providerOrderCode, connecti
   );
 
   return rows[0] ? mapPaymentRow(rows[0], Boolean(options.includeInternal)) : null;
+}
+
+export async function reservePaymentBillEmail(paymentDbId, sentAt, connection = null) {
+  const result = await execute(
+    `
+      UPDATE payments
+      SET bill_email_sent_at = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND status = 'paid'
+        AND bill_email_sent_at IS NULL
+    `,
+    [sentAt, Number(paymentDbId)],
+    connection,
+  );
+
+  return result.affectedRows > 0;
+}
+
+export async function clearPaymentBillEmailReservation(paymentDbId, sentAt, connection = null) {
+  await execute(
+    `
+      UPDATE payments
+      SET bill_email_sent_at = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND bill_email_sent_at = ?
+    `,
+    [Number(paymentDbId), sentAt],
+    connection,
+  );
+}
+
+export async function findBillEmailDataByPaymentId(paymentDbId, connection = null) {
+  const rows = await select(
+    `
+      SELECT
+        p.id AS payment_db_id,
+        p.payment_code,
+        p.amount,
+        p.method,
+        p.status AS payment_status,
+        p.paid_at,
+        p.bill_email_sent_at,
+        b.booking_code,
+        b.customer_name,
+        b.customer_email,
+        b.customer_phone,
+        b.travelers_count,
+        b.subtotal_price,
+        b.discount_amount,
+        b.promotion_code,
+        b.total_price,
+        b.payment_method,
+        b.status AS booking_status,
+        b.booked_at,
+        d.departure_code,
+        d.departure_date,
+        t.id AS tour_id,
+        t.title AS tour_title,
+        t.location AS tour_location
+      FROM payments p
+      INNER JOIN bookings b ON b.id = p.booking_id
+      INNER JOIN tours t ON t.id = b.tour_id
+      INNER JOIN tour_departures d ON d.id = b.departure_id
+      WHERE p.id = ?
+      LIMIT 1
+    `,
+    [Number(paymentDbId)],
+    connection,
+  );
+
+  const row = rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    payment: {
+      amount: toNumber(row.amount),
+      billEmailSentAt: row.bill_email_sent_at,
+      id: row.payment_code,
+      method: row.method,
+      paidAt: row.paid_at,
+      status: row.payment_status,
+      _paymentDbId: toNumber(row.payment_db_id, null),
+    },
+    booking: {
+      bookedAt: row.booked_at,
+      customerEmail: row.customer_email,
+      customerName: row.customer_name,
+      customerPhone: row.customer_phone,
+      departureDate: row.departure_date,
+      departureId: row.departure_code,
+      discountAmount: toNumber(row.discount_amount),
+      id: row.booking_code,
+      paymentMethod: row.payment_method || row.method,
+      promotionCode: row.promotion_code || null,
+      status: row.booking_status,
+      subtotalPrice: toNumber(row.subtotal_price || row.total_price),
+      totalPrice: toNumber(row.total_price),
+      travelers: toNumber(row.travelers_count),
+    },
+    tour: {
+      id: toNumber(row.tour_id, null),
+      location: row.tour_location,
+      title: row.tour_title,
+    },
+  };
 }

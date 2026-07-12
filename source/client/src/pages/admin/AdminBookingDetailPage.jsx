@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import FormField from '../../components/FormField.jsx';
+import ToastMessage from '../../components/ToastMessage.jsx';
 import { ADMIN_PERMISSION_KEYS, getStoredAdminUser, hasAdminPermission } from '../../services/admin/adminAuthService.js';
 import { getAdminMeta } from '../../services/admin/adminMetaService.js';
-import { getAdminBookingDetail, toggleAdminBookingDeleteFlag, updateAdminBooking } from '../../services/admin/adminBookingService.js';
+import {
+  getAdminBookingDetail,
+  resendAdminBookingBill,
+  toggleAdminBookingDeleteFlag,
+  updateAdminBooking,
+} from '../../services/admin/adminBookingService.js';
 import { formatCurrency, formatDate } from '../../utils/formatters.js';
 import {
   formatDateTime,
@@ -41,11 +47,14 @@ function AdminBookingDetailPage() {
   const { bookingCode } = useParams();
   const currentAdmin = getStoredAdminUser();
   const canDeleteBookings = hasAdminPermission(ADMIN_PERMISSION_KEYS.BOOKINGS_DELETE, currentAdmin);
+  const canResendBill = hasAdminPermission(ADMIN_PERMISSION_KEYS.PAYMENTS_UPDATE_STATUS, currentAdmin);
   const [bookingDetail, setBookingDetail] = useState(null);
   const [adminMeta, setAdminMeta] = useState(EMPTY_ADMIN_META);
   const [formData, setFormData] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [toast, setToast] = useState(null);
+  const [isResendingBill, setIsResendingBill] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -124,6 +133,44 @@ function AdminBookingDetailPage() {
     }
   }
 
+  /**
+   * Gửi lại bill thanh toán cho khách khi booking đã paid.
+   */
+  async function handleResendBill() {
+    if (!canResendBill || bookingDetail.paymentStatus !== 'paid') {
+      return;
+    }
+
+    const shouldContinue = window.confirm('Gửi lại bill thanh toán tới email của khách hàng?');
+
+    if (!shouldContinue) {
+      return;
+    }
+
+    setIsResendingBill(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    try {
+      const updatedBooking = await resendAdminBookingBill(bookingCode);
+      setBookingDetail(updatedBooking);
+      setFormData(createFormState(updatedBooking));
+      setSuccessMessage('Đã gửi lại bill thanh toán cho khách hàng.');
+      setToast({
+        message: 'Đã gửi lại bill thanh toán cho khách hàng.',
+        tone: 'success',
+      });
+    } catch (error) {
+      setErrorMessage(error.message);
+      setToast({
+        message: error.message,
+        tone: 'error',
+      });
+    } finally {
+      setIsResendingBill(false);
+    }
+  }
+
   if (errorMessage && !bookingDetail) {
     return (
       <section className="content-card admin-empty-state">
@@ -141,9 +188,12 @@ function AdminBookingDetailPage() {
   }
 
   const bookingTimeline = getBookingTimeline(bookingDetail);
+  const canShowResendBillButton = canResendBill && bookingDetail.paymentCode && bookingDetail.paymentStatus === 'paid';
 
   return (
     <div className="page-stack">
+      <ToastMessage message={toast?.message} tone={toast?.tone} onClose={() => setToast(null)} />
+
       <section className="content-card">
         <div className="section-heading-row">
           <div>
@@ -226,6 +276,11 @@ function AdminBookingDetailPage() {
               <Link className="button button-secondary" to={`/admin/payments/${bookingDetail.paymentCode}`}>
                 Mở payment liên quan
               </Link>
+            ) : null}
+            {canShowResendBillButton ? (
+              <button className="button button-secondary" disabled={isResendingBill} type="button" onClick={handleResendBill}>
+                {isResendingBill ? 'Đang gửi bill...' : 'Gửi lại bill thanh toán'}
+              </button>
             ) : null}
             <Link className="button button-secondary" to={`/admin/tours/${bookingDetail.tourId}/edit`}>
               Mở tour liên quan

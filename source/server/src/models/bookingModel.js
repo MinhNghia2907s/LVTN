@@ -24,7 +24,7 @@ function mapBookingRow(row, includeInternal = false) {
     id: row.booking_code,
     notes: row.notes || 'Không có ghi chú thêm.',
     paymentMethod: row.payment_method || 'Chưa thanh toán',
-    paymentStatus: row.payment_status,
+    paymentStatus: row.payment_status || 'waiting',
     discountAmount: toNumber(row.discount_amount),
     promotionCode: row.promotion_code || null,
     status: row.status,
@@ -66,7 +66,7 @@ function getBookingSelectSql() {
       b.promotion_code,
       b.total_price,
       b.status,
-      b.payment_status,
+      p.status AS payment_status,
       b.payment_method,
       b.notes,
       b.timeline_json,
@@ -75,6 +75,7 @@ function getBookingSelectSql() {
       b.updated_at
     FROM bookings b
     INNER JOIN tour_departures d ON d.id = b.departure_id
+    LEFT JOIN payments p ON p.booking_id = b.id
   `;
 }
 
@@ -140,7 +141,7 @@ export async function findBookingByDbId(bookingDbId, options = {}, connection = 
 /**
  * Tạo booking mới trong DB và trả về bản ghi đã map sẵn cho frontend.
  */
-export async function createBooking(payload, connection = null) {
+export async function createBooking(payload, connection = null, options = {}) {
   const bookingCode = generateBookingCode();
   const result = await execute(
     `
@@ -158,12 +159,11 @@ export async function createBooking(payload, connection = null) {
         promotion_code,
         total_price,
         status,
-        payment_status,
         payment_method,
         notes,
         timeline_json
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       bookingCode,
@@ -179,7 +179,6 @@ export async function createBooking(payload, connection = null) {
       payload.promotionCode,
       payload.totalPrice,
       payload.status,
-      payload.paymentStatus,
       payload.paymentMethod,
       payload.notes,
       JSON.stringify(payload.timeline || []),
@@ -187,7 +186,7 @@ export async function createBooking(payload, connection = null) {
     connection,
   );
 
-  return findBookingByDbId(result.insertId, {}, connection);
+  return findBookingByDbId(result.insertId, options, connection);
 }
 
 /**
@@ -200,11 +199,6 @@ export async function updateBooking(bookingDbId, updates, connection = null) {
   if (updates.status !== undefined) {
     assignments.push('status = ?');
     params.push(updates.status);
-  }
-
-  if (updates.paymentStatus !== undefined) {
-    assignments.push('payment_status = ?');
-    params.push(updates.paymentStatus);
   }
 
   if (updates.paymentMethod !== undefined) {

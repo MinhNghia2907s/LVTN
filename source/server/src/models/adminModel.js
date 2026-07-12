@@ -139,7 +139,7 @@ function mapAdminBookingRow(row, includeInternal = false) {
     notes: row.notes || '',
     paymentCode: row.payment_code || null,
     paymentMethod: row.payment_method || '',
-    paymentStatus: row.payment_status,
+    paymentStatus: row.payment_status || 'waiting',
     discountAmount: toNumber(row.discount_amount),
     promotionCode: row.promotion_code || null,
     status: row.status,
@@ -166,6 +166,7 @@ function mapAdminBookingRow(row, includeInternal = false) {
 function mapAdminPaymentRow(row, includeInternal = false) {
   const payment = {
     amount: toNumber(row.amount),
+    billEmailSentAt: row.bill_email_sent_at,
     bookingCode: row.booking_code,
     cardLast4: row.card_last4,
     cardName: row.card_name,
@@ -214,7 +215,7 @@ function getAdminBookingSelectSql() {
       b.total_price,
       b.status,
       b.delete_flg,
-      b.payment_status,
+      p.status AS payment_status,
       b.payment_method,
       b.notes,
       b.timeline_json,
@@ -254,6 +255,7 @@ function getAdminPaymentSelectSql() {
       p.checkout_url,
       p.qr_code,
       p.provider_status,
+      p.bill_email_sent_at,
       p.created_at,
       b.booking_code,
       b.customer_name,
@@ -337,11 +339,12 @@ export async function findAdminUserById(userId, connection = null) {
       SELECT
         b.booking_code,
         b.status,
-        b.payment_status,
+        p.status AS payment_status,
         b.total_price,
         d.departure_date,
         t.title AS tour_title
       FROM bookings b
+      LEFT JOIN payments p ON p.booking_id = b.id
       INNER JOIN tours t ON t.id = b.tour_id
       INNER JOIN tour_departures d ON d.id = b.departure_id
       WHERE b.user_id = ?
@@ -357,7 +360,7 @@ export async function findAdminUserById(userId, connection = null) {
     recentBookings: recentBookingRows.map((row) => ({
       bookingCode: row.booking_code,
       departureDate: formatDateOnly(row.departure_date),
-      paymentStatus: row.payment_status,
+      paymentStatus: row.payment_status || 'waiting',
       status: row.status,
       totalPrice: toNumber(row.total_price),
       tourTitle: row.tour_title,
@@ -959,11 +962,6 @@ export async function updateAdminBookingByRecordId(bookingDbId, updates, connect
     params.push(updates.status);
   }
 
-  if (updates.paymentStatus !== undefined) {
-    assignments.push('payment_status = ?');
-    params.push(updates.paymentStatus);
-  }
-
   if (updates.notes !== undefined) {
     assignments.push('notes = ?');
     params.push(updates.notes);
@@ -1084,6 +1082,16 @@ export async function updateAdminPaymentByRecordId(paymentDbId, updates, connect
   if (updates.paidAt !== undefined) {
     assignments.push('paid_at = ?');
     params.push(updates.paidAt);
+  }
+
+  if (updates.providerStatus !== undefined) {
+    assignments.push('provider_status = ?');
+    params.push(updates.providerStatus);
+  }
+
+  if (updates.billEmailSentAt !== undefined) {
+    assignments.push('bill_email_sent_at = ?');
+    params.push(updates.billEmailSentAt);
   }
 
   if (!assignments.length) {

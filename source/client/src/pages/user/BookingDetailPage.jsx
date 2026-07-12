@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import BookingStatusPill from '../../components/BookingStatusPill.jsx';
 import BookingTimeline from '../../components/BookingTimeline.jsx';
 import SectionHeading from '../../components/SectionHeading.jsx';
-import { cancelBooking, getBookingDetail } from '../../services/user/bookingService.js';
+import ToastMessage from '../../components/ToastMessage.jsx';
+import { cancelBooking, getBookingDetail, resendBookingBill } from '../../services/user/bookingService.js';
 import { logout } from '../../services/user/authService.js';
 import { getTourDetail } from '../../services/user/tourService.js';
 import { formatCurrency, formatDate } from '../../utils/formatters.js';
 
 /**
- * Trang chi tiết booking, hiển thị đủ thông tin đơn và cho phép hủy booking nếu backend còn cho phép.
+ * Trang chi tiết booking, hiển thị đủ thông tin đơn và cho phép thao tác theo trạng thái hiện tại.
  */
 function BookingDetailPage() {
   const { bookingId } = useParams();
@@ -18,11 +19,10 @@ function BookingDetailPage() {
   const [tour, setTour] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [toast, setToast] = useState(null);
+  const [isResendingBill, setIsResendingBill] = useState(false);
 
   useEffect(() => {
-    /**
-     * Lấy booking trước, sau đó mới lấy tour liên quan để tránh gọi thiếu dữ liệu.
-     */
     async function loadBooking() {
       try {
         const bookingData = await getBookingDetail(bookingId);
@@ -48,9 +48,6 @@ function BookingDetailPage() {
     loadBooking();
   }, [bookingId, navigate]);
 
-  /**
-   * Hủy booking hiện tại rồi cập nhật lại toàn bộ thông tin đơn trên giao diện.
-   */
   async function handleCancelBooking() {
     try {
       const updatedBooking = await cancelBooking(bookingId);
@@ -68,6 +65,40 @@ function BookingDetailPage() {
     }
   }
 
+  async function handleResendBill() {
+    if (booking?.paymentStatus !== 'paid' || isResendingBill) {
+      return;
+    }
+
+    setIsResendingBill(true);
+    setSuccessMessage('');
+    setErrorMessage('');
+
+    try {
+      const updatedBooking = await resendBookingBill(bookingId);
+      setBooking(updatedBooking);
+      setSuccessMessage(`Đã gửi lại bill thanh toán đến ${updatedBooking.customerEmail}.`);
+      setToast({
+        message: `Đã gửi lại bill thanh toán đến ${updatedBooking.customerEmail}.`,
+        tone: 'success',
+      });
+    } catch (error) {
+      if (error.status === 401) {
+        logout();
+        navigate('/login', { replace: true, state: { redirectTo: `/bookings/${bookingId}` } });
+        return;
+      }
+
+      setErrorMessage(error.message);
+      setToast({
+        message: error.message,
+        tone: 'error',
+      });
+    } finally {
+      setIsResendingBill(false);
+    }
+  }
+
   if (!booking) {
     return (
       <div className="container empty-panel">
@@ -79,8 +110,12 @@ function BookingDetailPage() {
     );
   }
 
+  const canResendBookingBill = booking.paymentStatus === 'paid';
+
   return (
     <div className="container page-stack">
+      <ToastMessage message={toast?.message} tone={toast?.tone} onClose={() => setToast(null)} />
+
       <section className="page-banner">
         <p className="section-eyebrow">Chi tiết booking</p>
         <h1>{booking.id}</h1>
@@ -120,6 +155,11 @@ function BookingDetailPage() {
             <Link className="button button-secondary" to="/bookings">
               Quay lại lịch sử
             </Link>
+            {canResendBookingBill ? (
+              <button className="button button-primary" disabled={isResendingBill} type="button" onClick={handleResendBill}>
+                {isResendingBill ? 'Đang gửi mail...' : 'Gửi lại mail'}
+              </button>
+            ) : null}
             {booking.status !== 'cancelled' && booking.paymentStatus === 'waiting' ? (
               <Link className="button button-primary" to={`/payment/${booking.id}`}>
                 Thanh toán ngay

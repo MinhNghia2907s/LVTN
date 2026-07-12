@@ -36,6 +36,15 @@ export function updateAdminBooking(bookingCode, payload) {
 }
 
 /**
+ * Gửi lại bill thanh toán cho booking đã paid.
+ */
+export function resendAdminBookingBill(bookingCode) {
+  return apiRequest(`/admin/bookings/${bookingCode}/resend-bill`, {
+    method: 'POST',
+  });
+}
+
+/**
  * Xóa mềm booking khỏi danh sách vận hành.
  */
 export function toggleAdminBookingDeleteFlag(bookingCode) {

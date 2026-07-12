@@ -30,6 +30,7 @@ const bookingStatusLabels = {
 };
 
 const paymentStatusLabels = {
+  cancelled: 'Đã hủy',
   waiting: 'Chờ thanh toán',
   paid: 'Đã thanh toán',
   refunded: 'Đã hoàn tiền',
@@ -185,7 +186,7 @@ export function getAdminPaymentBadgeClass(status) {
     return 'admin-badge admin-badge-warning';
   }
 
-  if (status === 'failed') {
+  if (status === 'failed' || status === 'cancelled') {
     return 'admin-badge admin-badge-danger';
   }
 

@@ -385,6 +385,12 @@ button {
   transform: translateY(-1px);
 }
 
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+  transform: none;
+}
+
 .button-primary {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
   color: white;
@@ -669,6 +675,7 @@ button {
 }
 
 .status-cancelled,
+.payment-cancelled,
 .payment-failed {
   background: rgba(201, 67, 67, 0.12);
   color: #a92f3c;
@@ -872,6 +879,69 @@ button {
   animation: admin-toast-enter 0.22s ease-out;
 }
 
+.app-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 90;
+  width: min(440px, calc(100vw - 32px));
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  border: 1px solid rgba(16, 35, 60, 0.12);
+  border-radius: 18px;
+  background: var(--surface-strong);
+  box-shadow: 0 22px 48px -24px rgba(16, 35, 60, 0.5);
+  color: var(--ink-strong);
+  animation: admin-toast-enter 0.22s ease-out;
+}
+
+.app-toast p {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.app-toast-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #1a6759;
+  box-shadow: 0 0 0 6px rgba(45, 143, 123, 0.12);
+}
+
+.app-toast-warning .app-toast-mark {
+  background: #b45309;
+  box-shadow: 0 0 0 6px rgba(217, 119, 6, 0.12);
+}
+
+.app-toast-error .app-toast-mark {
+  background: #a92f3c;
+  box-shadow: 0 0 0 6px rgba(201, 67, 67, 0.12);
+}
+
+.app-toast-close {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(16, 35, 60, 0.08);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink-soft);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.app-toast-close:hover {
+  color: var(--ink-strong);
+  background: var(--surface-soft);
+}
+
 @keyframes admin-toast-enter {
   from {
     opacity: 0;
@@ -881,6 +951,15 @@ button {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 760px) {
+  .app-toast {
+    top: 16px;
+    right: 16px;
+    left: 16px;
+    width: auto;
   }
 }
 

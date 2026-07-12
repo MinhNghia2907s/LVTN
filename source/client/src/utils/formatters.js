@@ -39,6 +39,7 @@ export function getStatusLabel(status) {
  */
 export function getPaymentLabel(status) {
   const labels = {
+    cancelled: 'Đã hủy thanh toán',
     paid: 'Đã thanh toán',
     waiting: 'Chờ thanh toán',
     refunded: 'Đã hoàn tiền',

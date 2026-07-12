@@ -15,6 +15,15 @@ export function getBookingDetail(bookingId) {
 }
 
 /**
+ * Gửi lại bill thanh toán cho booking đã paid của người dùng hiện tại.
+ */
+export function resendBookingBill(bookingId) {
+  return apiRequest(`/bookings/${bookingId}/resend-bill`, {
+    method: 'POST',
+  });
+}
+
+/**
  * Goi backend tinh thu tong tien booking, gom ca tien giam neu co ma khuyen mai.
  */
 export function quoteBooking(payload) {

@@ -4,6 +4,7 @@ import {
   getUserBookingDetail,
   getUserBookings,
   quoteUserBooking,
+  resendUserBookingBillEmail,
 } from '../services/bookingService.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 
@@ -62,6 +63,18 @@ export async function cancelBooking(req, res, next) {
   try {
     const booking = await cancelUserBooking(req.user.id, req.params.bookingId);
     return sendSuccess(res, booking, 'Hủy booking thành công.');
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * `POST /bookings/:bookingId/resend-bill`
+ */
+export async function resendBookingBill(req, res, next) {
+  try {
+    const booking = await resendUserBookingBillEmail(req.user.id, req.params.bookingId);
+    return sendSuccess(res, booking, 'Gửi lại bill thanh toán thành công.');
   } catch (error) {
     return next(error);
   }

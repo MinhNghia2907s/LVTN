@@ -16,6 +16,7 @@ import {
   getAdminUserDetail as getAdminUserDetailService,
   getAdminUserList as getAdminUserListService,
   importToursByAdmin as importToursByAdminService,
+  resendBookingBillEmailByAdmin as resendBookingBillEmailByAdminService,
   refundPaymentByAdmin as refundPaymentByAdminService,
   restoreTourByAdmin as restoreTourByAdminService,
   showTourByAdmin as showTourByAdminService,
@@ -292,6 +293,19 @@ export async function removeAdminBooking(req, res, next) {
     const { bookingCode } = req.params;
     const booking = await deleteBookingByAdminService(bookingCode);
     return sendSuccess(res, booking, 'Xóa mềm booking thành công.');
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Gửi lại bill thanh toán cho booking đã paid.
+ */
+export async function resendAdminBookingBill(req, res, next) {
+  try {
+    const { bookingCode } = req.params;
+    const booking = await resendBookingBillEmailByAdminService(bookingCode);
+    return sendSuccess(res, booking, 'Gửi lại bill thanh toán thành công.');
   } catch (error) {
     return next(error);
   }

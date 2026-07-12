@@ -131,6 +131,13 @@ JWT_SECRET=change_me_for_real_project
 REFRESH_TOKEN_SECRET=change_me_for_real_project_refresh
 ACCESS_TOKEN_EXPIRES_IN=7h
 REFRESH_TOKEN_EXPIRES_IN=1d
+
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USER=your_gmail@gmail.com
+MAIL_PASS=your_16_character_app_password
+MAIL_FROM="Chill n Free <your_gmail@gmail.com>"
+CLIENT_BASE_URL=http://localhost:4000
 ```
 
 Lưu ý:
@@ -140,6 +147,30 @@ Lưu ý:
 - API frontend và backend đang cố định cùng dùng tiền tố `/api` ngay trong code
 - Access token hiện hết hạn sau `7h`, refresh token hết hạn sau `1d`
 - Cần đổi `JWT_SECRET` khi triển khai môi trường thật
+
+## Lấy Gmail App Password để gửi bill
+
+Backend gửi bill qua SMTP Gmail nên cần App Password 16 ký tự:
+
+1. Vào [Google Account Security](https://myaccount.google.com/security).
+2. Bật `2-Step Verification` ( bật xác thực 2 bước ) cho tài khoản Gmail nếu chưa bật.
+3. Vào [App passwords](https://myaccount.google.com/apppasswords) hoặc vào thanh tìm kiếm gõ "mật khẩu ứng dụng".
+4. Tạo app password cho app gửi mail, ví dụ tên `Chill n Free Backend`.
+5. Copy mã 16 ký tự Google cấp và dán vào `MAIL_PASS` trong `.env`.
+6. Điền `MAIL_USER` bằng địa chỉ Gmail, `MAIL_FROM` theo dạng `"Chill n Free <your_gmail@gmail.com>"`.
+
+Ví dụ:
+
+```env
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USER=your_gmail@gmail.com
+MAIL_PASS=abcd efgh ijkl mnop
+MAIL_FROM="Chill n Free <your_gmail@gmail.com>"
+CLIENT_BASE_URL=http://localhost:4000
+```
+
+Không commit App Password thật lên repository. Nếu mã bị lộ, thu hồi App Password cũ trong Google Account và tạo mã mới.
 
 Hiệu ứng hero có thể đổi nhanh bằng env:
 
@@ -170,6 +201,8 @@ Thứ tự chạy:
 5. Database mã giảm giá `005_promotions.sql`
 6. PayOS `006_payos_payment_fields.sql`
 7. Test PayOS `007_payos_test_tours.sql`
+8. Bổ sung cột chống gửi trùng bill `AddBillEmailSentAt.sql`
+9. Bỏ `bookings.payment_status`, chỉ dùng `payments.status` cho thanh toán `DropBookingPaymentStatus.sql`
 Database mẫu đang dùng tên:
 
 - `tour_db`

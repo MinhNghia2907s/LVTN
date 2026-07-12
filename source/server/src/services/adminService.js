@@ -26,6 +26,7 @@ import { releaseDepartureSlots } from '../models/tourModel.js';
 import * as PromotionModel from '../models/promotionModel.js';
 import { ApiError } from '../utils/apiError.js';
 import { TOUR_REGIONS, TOUR_REGION_LABELS, normalizeTourRegion } from '../utils/tourRegions.js';
+import { sendBillEmailForPaidPayment } from './billEmailService.js';
 
 /**
  * Nhóm hằng số dùng cho admin:
@@ -37,7 +38,7 @@ const USER_ROLES = ['user', 'admin', 'staff'];
 const USER_STATUSES = ['active', 'inactive', 'blocked'];
 const TOUR_STATUSES = ['draft', 'published', 'archived'];
 const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'];
-const PAYMENT_STATUSES = ['waiting', 'paid', 'refunded', 'failed'];
+const PAYMENT_STATUSES = ['waiting', 'paid', 'refunded', 'failed', 'cancelled'];
 const DEPARTURE_STATUSES = ['open', 'nearly_full', 'closed', 'completed'];
 const PAYMENT_METHODS = ['payos', 'card', 'bank_transfer', 'ewallet', 'cash'];
 const TOUR_IMPORT_SHEET_NAME = 'Tours';
@@ -92,6 +93,7 @@ const BOOKING_STATUS_LABELS = {
 };
 
 const PAYMENT_STATUS_LABELS = {
+  cancelled: 'Đã hủy',
   failed: 'Thất bại',
   paid: 'Đã thanh toán',
   refunded: 'Đã hoàn tiền',
@@ -142,6 +144,18 @@ function createTimestamp() {
  */
 function createSqlDateTime() {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function createBillEmailResponse(emailResult) {
+  if (!emailResult) {
+    return null;
+  }
+
+  return {
+    reason: emailResult.reason || null,
+    sent: Boolean(emailResult.sent),
+    skipped: Boolean(emailResult.skipped),
+  };
 }
 
 /**
@@ -779,6 +793,39 @@ export async function updateTourByAdmin(tourId, payload) {
   }
 }
 
+function getCancelledPaymentStatus(currentPaymentStatus) {
+  if (currentPaymentStatus === 'paid' || currentPaymentStatus === 'refunded') {
+    return 'refunded';
+  }
+
+  return 'cancelled';
+}
+
+function getCancelledProviderStatus(currentPaymentStatus) {
+  return currentPaymentStatus === 'paid' || currentPaymentStatus === 'refunded' ? 'REFUNDED' : 'CANCELLED';
+}
+
+async function syncCancelledBookingPayment(booking, connection) {
+  if (!booking?.paymentCode) {
+    return;
+  }
+
+  const payment = await findAdminPaymentByCode(booking.paymentCode, { includeInternal: true }, connection);
+
+  if (!payment || payment.status === 'refunded' || payment.status === 'failed') {
+    return;
+  }
+
+  await updateAdminPaymentByRecordId(
+    payment._paymentDbId,
+    {
+      providerStatus: getCancelledProviderStatus(payment.status),
+      status: getCancelledPaymentStatus(payment.status),
+    },
+    connection,
+  );
+}
+
 /**
  * Đổi trạng thái nghiệp vụ của tour mà không ghi lại payload nội dung.
  */
@@ -1018,6 +1065,10 @@ export async function updateBookingStatusByAdmin(bookingCode, payload) {
       await releaseDepartureSlots(booking.tourId, booking.departureId, booking.travelers, connection);
     }
 
+    if (nextStatus === 'cancelled') {
+      await syncCancelledBookingPayment(booking, connection);
+    }
+
     return updateAdminBookingByRecordId(
       booking._bookingDbId,
       {
@@ -1044,6 +1095,10 @@ export async function deleteBookingByAdmin(bookingCode) {
       await releaseDepartureSlots(booking.tourId, booking.departureId, booking.travelers, connection);
     }
 
+    if (booking.status !== 'completed') {
+      await syncCancelledBookingPayment(booking, connection);
+    }
+
     // Xóa mềm vẫn giữ lại lịch sử, chỉ ẩn booking khỏi luồng vận hành chính.
     const timeline = appendTimelineItem(
       booking.timeline,
@@ -1061,6 +1116,40 @@ export async function deleteBookingByAdmin(bookingCode) {
       connection,
     );
   });
+}
+
+/**
+ * Gửi lại bill thanh toán cho booking đã có payment paid.
+ * Đây là thao tác thủ công từ admin nên cho phép gửi lại dù bill_email_sent_at đã có giá trị.
+ */
+export async function resendBookingBillEmailByAdmin(bookingCode) {
+  const booking = await findAdminBookingByCode(bookingCode, { includeInternal: true });
+
+  if (!booking) {
+    throw new ApiError(404, 'Không tìm thấy booking.');
+  }
+
+  if (booking.paymentStatus !== 'paid' || !booking.paymentCode) {
+    throw new ApiError(400, 'Chỉ booking đã thanh toán mới có thể gửi lại bill.');
+  }
+
+  const payment = await findAdminPaymentByCode(booking.paymentCode, { includeInternal: true });
+
+  if (!payment || payment.status !== 'paid') {
+    throw new ApiError(400, 'Không tìm thấy payment đã thanh toán của booking này.');
+  }
+
+  const result = await sendBillEmailForPaidPayment(payment, { force: true });
+
+  if (result.reason === 'missing_mail_config') {
+    throw new ApiError(400, 'Chưa cấu hình Gmail SMTP để gửi bill.');
+  }
+
+  if (!result.sent) {
+    throw new ApiError(502, 'Gửi lại bill thất bại. Vui lòng kiểm tra cấu hình Gmail và thử lại.');
+  }
+
+  return getAdminBookingDetail(bookingCode);
 }
 
 /**
@@ -1084,7 +1173,7 @@ export async function getAdminPaymentDetail(paymentCode) {
 }
 
 /**
- * Cập nhật trạng thái payment và đồng bộ payment_status trên booking liên quan.
+ * Cập nhật trạng thái payment và đồng bộ trạng thái nghiệp vụ trên booking liên quan.
  */
 export async function updatePaymentStatusByAdmin(paymentCode, payload) {
   const nextStatus = String(payload?.status || '').trim();
@@ -1093,7 +1182,7 @@ export async function updatePaymentStatusByAdmin(paymentCode, payload) {
     throw new ApiError(400, 'Trạng thái thanh toán chỉ hỗ trợ waiting, paid hoặc failed ở API này.');
   }
 
-  return withTransaction(async (connection) => {
+  const result = await withTransaction(async (connection) => {
     const payment = await findAdminPaymentByCode(paymentCode, { includeInternal: true }, connection);
 
     if (!payment) {
@@ -1127,25 +1216,36 @@ export async function updatePaymentStatusByAdmin(paymentCode, payload) {
 
     /**
      * Payment và booking phải đi cùng nhau:
-     * - payment_status luôn phản ánh trạng thái payment mới nhất
      * - booking đang `pending` sẽ tự chuyển sang `confirmed` khi admin xác nhận đã thanh toán
      */
     await updateAdminBookingByRecordId(
       booking._bookingDbId,
       {
-        paymentStatus: nextStatus,
         status: nextStatus === 'paid' && booking.status === 'pending' ? 'confirmed' : booking.status,
         timeline: appendTimelineItem(booking.timeline, 'Admin cập nhật payment', timelineDetailMap[nextStatus]),
       },
       connection,
     );
 
-    return updatedPayment;
+    return {
+      billEmailPayment: {
+        _paymentDbId: payment._paymentDbId,
+        status: updatedPayment.status,
+      },
+      payment: updatedPayment,
+    };
   });
+
+  const billEmailResult = await sendBillEmailForPaidPayment(result.billEmailPayment);
+
+  return {
+    ...result.payment,
+    billEmail: createBillEmailResponse(billEmailResult),
+  };
 }
 
 /**
- * Hoàn tiền payment đã thanh toán và đồng bộ payment_status của booking.
+ * Hoàn tiền payment đã thanh toán.
  */
 export async function refundPaymentByAdmin(paymentCode) {
   return withTransaction(async (connection) => {
@@ -1173,11 +1273,10 @@ export async function refundPaymentByAdmin(paymentCode) {
       connection,
     );
 
-    // Booking không đổi trạng thái xác nhận, chỉ đổi payment_status và ghi log vận hành.
+    // Booking không đổi trạng thái xác nhận, chỉ ghi log vận hành.
     await updateAdminBookingByRecordId(
       booking._bookingDbId,
       {
-        paymentStatus: 'refunded',
         timeline: appendTimelineItem(
           booking.timeline,
           'Admin hoàn tiền',

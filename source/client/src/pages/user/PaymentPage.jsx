@@ -2,6 +2,7 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import BookingStatusPill from '../../components/BookingStatusPill.jsx';
+import ToastMessage from '../../components/ToastMessage.jsx';
 import { logout } from '../../services/user/authService.js';
 import { getPaymentDetail, payBooking, syncPaymentStatus } from '../../services/user/paymentService.js';
 import {
@@ -15,6 +16,31 @@ function isImageSource(value) {
   return /^data:image\//.test(value) || /^https?:\/\//.test(value);
 }
 
+function getBillEmailToast(billEmail) {
+  if (!billEmail || billEmail.reason === 'payment_not_paid') {
+    return null;
+  }
+
+  if (billEmail.sent || billEmail.reason === 'already_sent_or_not_paid') {
+    return {
+      message: 'Bill thanh toán đã được gửi qua email.',
+      tone: 'success',
+    };
+  }
+
+  if (billEmail.reason === 'missing_mail_config') {
+    return {
+      message: 'Thanh toán đã cập nhật, nhưng hệ thống chưa cấu hình SMTP để gửi mail.',
+      tone: 'warning',
+    };
+  }
+
+  return {
+    message: 'Thanh toán đã cập nhật, nhưng gửi mail bill chưa thành công.',
+    tone: 'warning',
+  };
+}
+
 function PaymentPage() {
   const { bookingId } = useParams();
   const [searchParams] = useSearchParams();
@@ -26,6 +52,7 @@ function PaymentPage() {
   const [qrImageUrl, setQrImageUrl] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [toast, setToast] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -50,6 +77,7 @@ function PaymentPage() {
               ? 'PayOS đã xác nhận thanh toán thành công.'
               : 'Thanh toán đang chờ PayOS xác nhận. Bạn có thể tải lại trạng thái sau ít phút.',
           );
+          setToast(getBillEmailToast(result.billEmail));
         } else if (payosResult === 'cancel') {
           setSuccessMessage('');
           setErrorMessage('Bạn đã hủy phiên thanh toán PayOS. Booking vẫn đang chờ thanh toán.');
@@ -165,6 +193,7 @@ function PaymentPage() {
           ? 'PayOS đã xác nhận thanh toán thành công.'
           : 'Giao dịch vẫn đang chờ xác nhận từ PayOS.',
       );
+      setToast(getBillEmailToast(result.billEmail));
     } catch (error) {
       setErrorMessage(error.message);
     } finally {
@@ -191,6 +220,8 @@ function PaymentPage() {
 
   return (
     <div className="container page-stack">
+      <ToastMessage message={toast?.message} tone={toast?.tone} onClose={() => setToast(null)} />
+
       <section className="page-banner">
         <p className="section-eyebrow">Trang thanh toán</p>
         <h1>Hoàn tất thanh toán qua PayOS để khóa chỗ chính thức.</h1>
