@@ -144,7 +144,7 @@ function TourDetailPage() {
           <div className="detail-actions">
             <Link
               className="button button-primary"
-              to={`/booking/${tour.id}`}
+              to={`/booking/${encodeURIComponent(tourId)}`}
             >
               Đặt tour ngay
             </Link>
@@ -428,7 +428,7 @@ function TourDetailPage() {
 
               <Link
                 className="button button-secondary"
-                to={`/booking/${tour.id}`}
+                to={`/booking/${encodeURIComponent(tourId)}`}
               >
                 Chọn lịch này
               </Link>
